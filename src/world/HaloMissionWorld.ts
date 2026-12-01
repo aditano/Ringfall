@@ -61,19 +61,24 @@ function smooth(edge0: number, edge1: number, x: number): number {
 
 function baseHeight(x: number, z: number): number {
   const ax = Math.abs(z)
-  const wall = smooth(16, 34, ax) * 12
-  const hill = smooth(62, -8, x) * 5.2
+  const wall = smooth(16, 40, ax) * 13.5
+  const hill = smooth(78, 16, x) * 2.6
   const roll =
-    Math.sin(x * 0.04) * 1.05 * (1 - smooth(14, 30, ax)) + Math.sin(x * 0.105 + z * 0.15) * 0.35
-  let h = 0.4 + wall + hill + roll
-  if (x > 48 && x < 175) {
-    const stream = Math.exp(-((z - 8) ** 2) / 28)
-    h -= stream * 1.05 * smooth(48, 72, x) * (1 - smooth(150, 176, x))
+    Math.sin(x * 0.037) * 1.25 * (1 - smooth(11, 26, ax)) + Math.sin(x * 0.11 + z * 0.16) * 0.42
+  const shoulder = Math.sin(x * 0.062 + 0.8) * 1.85 * smooth(6.5, 12, ax) * (1 - smooth(18, 30, ax))
+  let h = 0.42 + wall + hill + roll + shoulder
+  if (x > 36 && x < 198) {
+    const stream = Math.exp(-((z - 7.4) ** 2) / 18)
+    h -= stream * 1.65 * smooth(40, 68, x) * (1 - smooth(158, 190, x))
   }
-  const roadGate = smooth(24, 52, x) * (1 - smooth(458, 488, x))
-  const road = Math.exp(-(z * z) / 78) * roadGate
-  const roadH = 0.55 + Math.sin(x * 0.04) * 0.2
-  h = h * (1 - road * 0.78) + roadH * road * 0.78
+  if (x < 30) {
+    const bowl = Math.exp(-((x - 7) ** 2) / 95) * Math.exp(-(z * z) / 48)
+    h -= bowl * 0.55
+  }
+  const roadGate = smooth(20, 46, x) * (1 - smooth(458, 488, x))
+  const road = Math.exp(-(z * z) / 30) * roadGate
+  const roadH = 0.5 + Math.sin(x * 0.028) * 0.14
+  h = h * (1 - road * 0.88) + roadH * road * 0.88
   return h
 }
 
@@ -114,9 +119,12 @@ export function haloHeight(x: number, z: number): number {
 
   if (x > 642) {
     const t = smooth(642, 672, x)
-    h = h * (1 - t) + 0.48 * t
+    h = h * (1 - t) + 0.42 * t
   }
-  if (x > 674 && x < 742 && Math.abs(z) < 18) h = 0.46
+  if (x > 674 && x < 742 && Math.abs(z) < 18) h = 0.4
+  if (x > 655) {
+    h += Math.sin(z * 0.42 + x * 0.05) * 0.28 * smooth(9, 20, Math.abs(z))
+  }
   return h
 }
 
@@ -176,8 +184,8 @@ export function buildHaloMission(scene: THREE.Scene): HaloWorld {
     update(dt: number) {
       time += dt
       const stream = root.getObjectByName('Stream') as THREE.Mesh | undefined
-      const water = stream?.userData.waterNormal as THREE.Texture | undefined
-      if (water) water.offset.x = time * 0.035
+      const waterTime = stream?.userData.waterTime as { value: number } | undefined
+      if (waterTime) waterTime.value = time
       const attr = smoke.geometry.getAttribute('position') as THREE.BufferAttribute
       for (let i = 0; i < attr.count; i++) {
         let y = attr.getY(i) + dt * (1.6 + (i % 5) * 0.35)
@@ -284,11 +292,11 @@ function buildTerrain(): THREE.Mesh {
     const slope = Math.abs(haloHeight(x + 2, z) - y) + Math.abs(haloHeight(x, z + 2) - y)
     const n = Math.sin(x * 0.37) * Math.cos(z * 0.41)
     const interior = x > 496 && x < 608 && Math.abs(z) < 12
-    const path = Math.abs(z) < 4.2 && x > 30 && x < 470
-    const beach = x > 660
+    const path = Math.abs(z) < 2.3 && x > 24 && x < 470
+    const beach = x > 650 && Math.abs(z) < 22
     if (interior) tint.copy(metal)
-    else if (slope > 1.35) tint.copy(rock)
-    else if (beach && Math.abs(z) < 16) tint.copy(sand).lerp(grass, 0.35)
+    else if (slope > 2.5) tint.copy(rock)
+    else if (beach) tint.copy(sand)
     else if (path) tint.copy(dirt)
     else if (n > 0.35) tint.copy(grassDark)
     else tint.copy(grass)
@@ -306,33 +314,39 @@ function buildTerrain(): THREE.Mesh {
     const slope = Math.abs(haloHeight(x + 2, z) - pos.getY(i)) + Math.abs(haloHeight(x, z + 2) - pos.getY(i))
     const n = Math.sin(x * 0.37) * Math.cos(z * 0.41)
     const interior = x > 496 && x < 608 && Math.abs(z) < 12
-    const path = Math.abs(z) < 4.2 && x > 30 && x < 470
-    const beach = x > 660 && Math.abs(z) < 16
+    const path = Math.abs(z) < 2.3 && x > 24 && x < 470
+    const beach = x > 650 && Math.abs(z) < 22
+    const bank = x > 40 && x < 190 && Math.abs(z - 7.4) < 2.4
     let grass = 0
     let dirt = 0
     let rock = 0
     let sand = 0
     if (interior) {
       // metal weight is the remainder
-    } else if (slope > 2.4) {
-      rock = 0.85
-      grass = 0.15
+    } else if (slope > 2.5) {
+      rock = 0.78
+      dirt = 0.12
+      grass = 0.1
     } else if (beach) {
-      sand = 0.72
-      grass = 0.28
+      sand = 0.86
+      grass = 0.14
+    } else if (bank) {
+      sand = 0.28
+      dirt = 0.22
+      grass = 0.5
     } else if (path) {
-      dirt = 0.7
-      grass = 0.3
-    } else if (slope > 1.35) {
+      dirt = 0.72
+      grass = 0.28
+    } else if (slope > 1.45) {
       rock = 0.22
       grass = 0.62
       dirt = 0.16
-    } else if (n > 0.35) {
-      grass = 0.62
-      dirt = 0.38
+    } else if (n > 0.45) {
+      grass = 0.78
+      dirt = 0.22
     } else {
-      grass = 0.9
-      dirt = 0.1
+      grass = 0.94
+      dirt = 0.06
     }
     splat[i * 4] = grass
     splat[i * 4 + 1] = dirt
@@ -350,25 +364,49 @@ function buildTerrain(): THREE.Mesh {
 }
 
 function buildStream(root: THREE.Group): void {
-  const mat = new THREE.MeshStandardMaterial({
-    color: 0x2a6e86,
+  const mat = new THREE.ShaderMaterial({
     transparent: true,
-    opacity: 0.72,
-    roughness: 0.08,
-    metalness: 0.15,
+    depthWrite: false,
+    uniforms: {
+      uTime: { value: 0 },
+      uShallow: { value: new THREE.Color(0x3ec0c8) },
+      uDeep: { value: new THREE.Color(0x0c4a58) },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uShallow;
+      uniform vec3 uDeep;
+      varying vec2 vUv;
+      void main() {
+        float rip = sin(vUv.x * 46.0 + uTime * 1.6) * sin(vUv.y * 18.0 - uTime * 0.8);
+        float band = smoothstep(0.15, 0.85, vUv.y + rip * 0.08);
+        vec3 col = mix(uDeep, uShallow, band);
+        col += vec3(0.55, 0.85, 0.9) * pow(abs(rip), 2.0) * 0.25;
+        float edge = smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
+        gl_FragColor = vec4(col, 0.72 * edge);
+      }
+    `,
   })
-  const geo = new THREE.PlaneGeometry(120, 3.2, 24, 1)
+  const geo = new THREE.PlaneGeometry(148, 6.4, 36, 3)
   geo.rotateX(-Math.PI / 2)
   const pos = geo.attributes.position as THREE.BufferAttribute
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i) + 110
-    const z = pos.getZ(i) + 8
-    pos.setXYZ(i, x, haloHeight(x, z) + 0.08, z)
+    const x = pos.getX(i) + 112
+    const z = pos.getZ(i) + 7.4
+    pos.setXYZ(i, x, haloHeight(x, z) + 0.06, z)
   }
   geo.computeVertexNormals()
-  const mesh = new THREE.Mesh(geo, mat)
-  mesh.name = 'Stream'
-  root.add(mesh)
+  const stream = new THREE.Mesh(geo, mat)
+  stream.name = 'Stream'
+  stream.userData.waterTime = mat.uniforms.uTime
+  root.add(stream)
 }
 
 function buildScatter(root: THREE.Group, colliders: AABB[]): ScatterLayout {
@@ -402,7 +440,7 @@ function buildScatter(root: THREE.Group, colliders: AABB[]): ScatterLayout {
       addRock(placeholders, colliders, c.x, c.z, c.s, true, yaw)
     }
   }
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < 58; i++) {
     const x = -20 + rng() * 760
     const z = (rng() > 0.5 ? 1 : -1) * (8 + rng() * 18)
     if (x > 480 && x < 630) continue
@@ -412,7 +450,7 @@ function buildScatter(root: THREE.Group, colliders: AABB[]): ScatterLayout {
     layout.rocks.push({ x, z, s, yaw })
     addRock(placeholders, colliders, x, z, s, false, yaw)
   }
-  for (let i = 0; i < 34; i++) {
+  for (let i = 0; i < 54; i++) {
     const x = 24 + rng() * 620
     const z = (rng() > 0.5 ? 1 : -1) * (11 + rng() * 18)
     if (x > 470 && x < 650) continue
@@ -422,7 +460,7 @@ function buildScatter(root: THREE.Group, colliders: AABB[]): ScatterLayout {
     layout.trees.push({ x, z, s, yaw })
     addTree(placeholders, x, z, 0.9 + s * 0.5, yaw)
   }
-  for (let i = 0; i < 110; i++) {
+  for (let i = 0; i < 180; i++) {
     const x = -10 + rng() * 700
     const z = (rng() - 0.5) * 34
     if (Math.abs(z) < 2.6 && x > 30 && x < 480) continue
@@ -505,34 +543,42 @@ function buildLifeboat(root: THREE.Group, colliders: AABB[]): void {
   const x = 6.2
   const z = 0
   const floor = haloHeight(x, z)
+  const amber = new THREE.MeshStandardMaterial({
+    color: 0xc4b07a,
+    roughness: 0.6,
+    metalness: 0.2,
+  })
   const g = new THREE.Group()
   g.name = 'Lifeboat'
   g.position.set(x, floor, z)
   g.add(mesh(new THREE.BoxGeometry(7.2, 0.16, 3.05), OLIVE_DARK, 0, 0.1, 0))
   // Ceiling stops short of the open ramp so the valley reads from the pilot seat.
   g.add(mesh(new THREE.BoxGeometry(5.2, 0.14, 3.05), OLIVE, -1.0, 2.55, 0))
-  const stripe = mesh(
-    new THREE.BoxGeometry(7.5, 0.18, 3.2),
-    new THREE.MeshStandardMaterial({
-      color: 0xc4b07a,
-      roughness: 0.6,
-      metalness: 0.2,
-    }),
-    0,
-    1.7,
-    0,
-  )
+  g.add(mesh(new THREE.BoxGeometry(5.4, 0.08, 2.4), OLIVE_DARK, -1.05, 2.42, 0))
+  const stripe = mesh(new THREE.BoxGeometry(7.5, 0.12, 3.22), amber, 0, 1.55, 0)
   g.add(stripe)
-  const nose = mesh(new THREE.BoxGeometry(0.5, 1.7, 2.6), OLIVE_DARK, -3.7, 1.2, 0)
+  const nose = mesh(new THREE.BoxGeometry(0.7, 1.85, 2.35), OLIVE_DARK, -3.75, 1.15, 0)
+  nose.rotation.z = 0.18
   g.add(nose)
   // Interior floor lip and side walls. The +X face stays open — that's the ramp.
-  const left = mesh(new THREE.BoxGeometry(6.6, 1.7, 0.28), OLIVE_DARK, -0.2, 1.15, 1.45)
-  const right = mesh(new THREE.BoxGeometry(6.6, 1.7, 0.28), OLIVE_DARK, -0.2, 1.15, -1.45)
+  const left = mesh(new THREE.BoxGeometry(6.6, 1.7, 0.22), OLIVE_DARK, -0.2, 1.15, 1.48)
+  const right = mesh(new THREE.BoxGeometry(6.6, 1.7, 0.22), OLIVE_DARK, -0.2, 1.15, -1.48)
   g.add(left, right)
+  for (const ribX of [-2.4, -0.8, 0.8, 2.1]) {
+    g.add(mesh(new THREE.BoxGeometry(0.08, 1.55, 0.08), OLIVE, ribX, 1.15, 1.38))
+    g.add(mesh(new THREE.BoxGeometry(0.08, 1.55, 0.08), OLIVE, ribX, 1.15, -1.38))
+  }
   const aft = mesh(new THREE.BoxGeometry(0.35, 1.8, 2.7), OLIVE_DARK, -3.2, 1.15, 0)
   g.add(aft)
-  const bench = mesh(new THREE.BoxGeometry(2.2, 0.35, 1.1), OLIVE_DARK, -1.2, 0.4, 0)
-  g.add(bench)
+  for (const seatZ of [-0.55, 0.55]) {
+    g.add(mesh(new THREE.BoxGeometry(0.7, 0.12, 0.48), OLIVE_DARK, -1.35, 0.42, seatZ))
+    g.add(mesh(new THREE.BoxGeometry(0.12, 0.55, 0.48), OLIVE, -1.65, 0.7, seatZ))
+  }
+  g.add(mesh(new THREE.BoxGeometry(0.45, 0.35, 1.3), OLIVE_DARK, -2.55, 0.85, 0))
+  g.add(mesh(new THREE.BoxGeometry(0.08, 0.12, 0.7), amber, -2.32, 1.02, 0))
+  const ramp = mesh(new THREE.BoxGeometry(1.35, 0.08, 2.5), OLIVE, 3.15, 0.08, 0)
+  ramp.rotation.z = -0.22
+  g.add(ramp)
   const beacon = mesh(
     new THREE.BoxGeometry(0.28, 0.28, 0.28),
     new THREE.MeshStandardMaterial({ color: 0xff6633, emissive: 0xff4400, emissiveIntensity: 2 }),
@@ -544,10 +590,19 @@ function buildLifeboat(root: THREE.Group, colliders: AABB[]): void {
   const light = new THREE.PointLight(0xff7733, 3.2, 9)
   light.position.set(0.2, 1.7, 0)
   g.add(light)
+  const scorch = mesh(
+    new THREE.CircleGeometry(4.6, 18),
+    new THREE.MeshBasicMaterial({ color: 0x1a1612, transparent: true, opacity: 0.45 }),
+    0.4,
+    0.04,
+    0,
+  )
+  scorch.rotation.x = -Math.PI / 2
+  g.add(scorch)
   // Thin hull panels self-shadow into a black wall. They still receive the sun.
   g.traverse((obj) => {
-    const hull = obj as THREE.Mesh
-    if (hull.isMesh) hull.castShadow = false
+    const panel = obj as THREE.Mesh
+    if (panel.isMesh) panel.castShadow = false
   })
   root.add(g)
 
@@ -624,15 +679,19 @@ function buildPylons(root: THREE.Group, colliders: AABB[]): void {
     const y = haloHeight(s.x, s.z)
     const g = new THREE.Group()
     g.position.set(s.x, y, s.z)
-    g.add(mesh(new THREE.BoxGeometry(3.2, 18, 3.2), FORERUNNER, 0, 9, 0))
-    g.add(mesh(new THREE.BoxGeometry(5.4, 1.2, 5.4), FORERUNNER_DARK, 0, 16.5, 0))
+    const shaft = mesh(new THREE.CylinderGeometry(0.85, 1.7, 16, 6), FORERUNNER, 0, 8, 0)
+    g.add(shaft)
+    g.add(mesh(new THREE.CylinderGeometry(2.5, 1.55, 1.15, 6), FORERUNNER_DARK, 0, 16.3, 0))
     const strip = new THREE.MeshStandardMaterial({
       color: 0x9ffff0,
       emissive: 0x3ef0ff,
       emissiveIntensity: 1.8,
     })
-    g.add(mesh(new THREE.BoxGeometry(0.18, 14, 0.18), strip, 1.7, 8, 0))
-    g.add(mesh(new THREE.BoxGeometry(0.18, 14, 0.18), strip, -1.7, 8, 0))
+    const ring = mesh(new THREE.TorusGeometry(1.85, 0.07, 6, 10), strip, 0, 15.4, 0)
+    ring.rotation.x = Math.PI / 2
+    g.add(ring)
+    g.add(mesh(new THREE.BoxGeometry(0.12, 12, 0.12), strip, 0.95, 8, 0))
+    g.add(mesh(new THREE.BoxGeometry(0.12, 12, 0.12), strip, -0.95, 8, 0))
     root.add(g)
     addCollider(colliders, s.x, y + 9, s.z, 3.2, 18, 3.2)
   }
@@ -654,6 +713,10 @@ function buildCave(root: THREE.Group, colliders: AABB[]): void {
   root.add(mesh(new THREE.BoxGeometry(1.4, 8, 1.2), frameMat, 493, 4, 5.6))
   root.add(mesh(new THREE.BoxGeometry(1.4, 8, 1.2), frameMat, 493, 4, -5.6))
   root.add(mesh(new THREE.BoxGeometry(1.4, 1.1, 12.4), frameMat, 493, 7.6, 0))
+  root.add(mesh(new THREE.BoxGeometry(7.5, 2.4, 2.6), frameMat, 484, 1.3, 9.2))
+  root.add(mesh(new THREE.BoxGeometry(7.5, 2.4, 2.6), frameMat, 484, 1.3, -9.2))
+  addCollider(colliders, 484, 1.3, 9.2, 7.5, 2.4, 2.6)
+  addCollider(colliders, 484, 1.3, -9.2, 7.5, 2.4, 2.6)
   const glowMat = new THREE.MeshStandardMaterial({
     color: 0xc8fff8,
     emissive: 0x49f3ff,
@@ -735,9 +798,12 @@ function buildShade(root: THREE.Group): { group: THREE.Group; muzzle: THREE.Obje
     meshes.push(m)
     return m
   }
-  group.add(tag(mesh(new THREE.CylinderGeometry(0.7, 0.9, 0.4, 8), purple, 0, 0.4, 0)))
-  group.add(tag(mesh(new THREE.BoxGeometry(0.35, 1.1, 0.35), purple, 0, 1.05, 0)))
-  const gun = tag(mesh(new THREE.BoxGeometry(0.45, 0.38, 1.5), purple, 0, 1.55, 0.4))
+  group.add(tag(mesh(new THREE.CylinderGeometry(1.15, 1.35, 0.45, 8), purple, 0, 0.35, 0)))
+  const skirt = tag(mesh(new THREE.TorusGeometry(0.95, 0.12, 6, 10), purple, 0, 0.62, 0))
+  skirt.rotation.x = Math.PI / 2
+  group.add(skirt)
+  group.add(tag(mesh(new THREE.BoxGeometry(0.32, 0.9, 0.32), purple, 0, 1.05, 0)))
+  const gun = tag(mesh(new THREE.BoxGeometry(0.55, 0.32, 1.7), purple, 0, 1.5, 0.45))
   group.add(gun)
   const muzzle = new THREE.Object3D()
   muzzle.position.set(0, 1.55, 1.2)
@@ -781,6 +847,10 @@ function buildPelican(root: THREE.Group): { group: THREE.Group; ramp: THREE.Grou
   })
   group.add(mesh(new THREE.BoxGeometry(0.45, 0.45, 0.2), thrust, 1.8, 1.15, -2.6))
   group.add(mesh(new THREE.BoxGeometry(0.45, 0.45, 0.2), thrust, -1.8, 1.15, -2.6))
+  group.add(mesh(new THREE.BoxGeometry(0.18, 1.35, 1.1), OLIVE_DARK, 0, 1.85, -2.15))
+  group.add(mesh(new THREE.BoxGeometry(4.6, 0.16, 1.6), OLIVE, 0, 1.35, -0.4))
+  group.add(mesh(new THREE.BoxGeometry(0.55, 0.35, 0.9), thrust, 2.15, 1.15, 1.5))
+  group.add(mesh(new THREE.BoxGeometry(0.55, 0.35, 0.9), thrust, -2.15, 1.15, 1.5))
   const ramp = new THREE.Group()
   ramp.position.set(0, 0.85, -2.5)
   ramp.rotation.x = -0.2
