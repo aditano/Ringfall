@@ -140,18 +140,18 @@ export function installProps(
   }
 
   const stream = root.getObjectByName('Stream') as THREE.Mesh | undefined
-  if (stream) {
+  const streamMat = stream?.material
+  if (stream && streamMat instanceof THREE.MeshStandardMaterial) {
     const normal = assets.sand.normal.clone()
     normal.wrapS = normal.wrapT = THREE.RepeatWrapping
     normal.repeat.set(6, 1.4)
-    const mat = stream.material as THREE.MeshStandardMaterial
-    mat.normalMap = normal
-    mat.normalScale.set(0.35, 0.35)
-    mat.roughness = 0.06
-    mat.metalness = 0.04
-    mat.envMapIntensity = 1.6
-    mat.color.set(0x1a6d82)
-    mat.needsUpdate = true
+    streamMat.normalMap = normal
+    streamMat.normalScale.set(0.35, 0.35)
+    streamMat.roughness = 0.06
+    streamMat.metalness = 0.04
+    streamMat.envMapIntensity = 1.6
+    streamMat.color.set(0x1a6d82)
+    streamMat.needsUpdate = true
     stream.userData.waterNormal = normal
   }
 }

@@ -37,7 +37,7 @@ export function setupLighting(
   const shadowReach = Math.min(56, Math.max(36, arenaRadius * 0.6));
 
   // Key matches the sky disc: forward and a little right, low enough to read on the valley.
-  const sun = new THREE.DirectionalLight(0xfff1d0, 1.65);
+  const sun = new THREE.DirectionalLight(0xfff3d2, 1.75);
   sun.position.set(22, 58, 46);
   sun.castShadow = true;
   sun.shadow.mapSize.set(shadowSize, shadowSize);
@@ -64,7 +64,7 @@ export function setupLighting(
   scene.add(fill);
 
   // Sky / ground bounce. Kept low so the key and shadows stay readable.
-  const hemi = new THREE.HemisphereLight(0x8ec6ea, 0x4e6a38, 0.22);
+  const hemi = new THREE.HemisphereLight(0x8ec6ea, 0x3e6a32, 0.28);
   scene.add(hemi);
 
   const ambient = new THREE.AmbientLight(0xc5d8e8, 0.08);

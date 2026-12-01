@@ -126,7 +126,7 @@ export function createSkyAtmosphere(
   scene.add(ringBand);
   scene.add(farArc);
 
-  scene.fog = new THREE.FogExp2(0xa9c6df, 0.00095);
+  scene.fog = new THREE.FogExp2(0xa9c6df, 0.00082);
   scene.background = new THREE.Color(0x7eb6e4);
 
   return {
