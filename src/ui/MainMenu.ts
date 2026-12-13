@@ -46,8 +46,8 @@ const MENU_CSS = `
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 55% 40% at 18% 50%, rgba(8, 16, 22, 0.55), transparent 70%),
-    linear-gradient(90deg, rgba(3, 6, 12, 0.78) 0%, rgba(3, 6, 12, 0.28) 46%, transparent 74%);
+    radial-gradient(ellipse 48% 55% at 14% 48%, rgba(0, 2, 6, 0.72), transparent 68%),
+    linear-gradient(90deg, rgba(0, 1, 4, 0.88) 0%, rgba(0, 1, 4, 0.42) 38%, rgba(0, 1, 4, 0.08) 62%, transparent 78%);
   pointer-events: none;
 }
 .rf-menu-panel {
@@ -57,10 +57,10 @@ const MENU_CSS = `
   max-width: 30rem;
   padding: 1.6rem 1.7rem 1.35rem;
   text-align: left;
-  border: 1px solid rgba(180, 220, 200, 0.18);
-  background: linear-gradient(180deg, rgba(8, 14, 20, 0.62), rgba(6, 10, 16, 0.38));
-  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
-  backdrop-filter: blur(10px);
+  border: 1px solid rgba(180, 220, 200, 0.12);
+  background: linear-gradient(180deg, rgba(0, 4, 8, 0.55), rgba(0, 2, 6, 0.22));
+  box-shadow: none;
+  backdrop-filter: blur(6px);
   animation: rf-ce-in 1.1s ease both;
 }
 .rf-menu-eyebrow {
@@ -77,8 +77,8 @@ const MENU_CSS = `
   font-size: clamp(2.6rem, 7vw, 4.4rem);
   letter-spacing: 0.18em;
   line-height: 0.95;
-  color: #f7faf6;
-  text-shadow: 0 0 32px rgba(158, 224, 192, 0.28), 0 2px 0 rgba(0,0,0,0.55);
+  color: #f4f8f4;
+  text-shadow: 0 0 28px rgba(158, 224, 192, 0.22), 0 2px 8px rgba(0,0,0,0.85), 0 1px 0 rgba(0,0,0,0.9);
   margin: 0 0 0.75rem;
 }
 .rf-menu-sub {

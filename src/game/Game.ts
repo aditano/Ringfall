@@ -352,7 +352,7 @@ export class Game {
     this.sky.sky.visible = false
     this.lighting.lightShafts.visible = false
     this.weapons.group.visible = false
-    this.renderer.setBloom(0.32)
+    this.renderer.setBloom(0.4)
     this.applyEnvironment()
     this.renderer.setPointerCapture(false)
   }
