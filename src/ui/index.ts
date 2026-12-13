@@ -9,6 +9,7 @@ export {
 export {
   MainMenu,
   type MainMenuOptions,
+  type MenuUiSound,
 } from './MainMenu'
 
 export { SettingsPanel, type SettingsPanelOptions } from './SettingsPanel'
