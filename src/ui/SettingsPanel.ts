@@ -1,10 +1,12 @@
 import type { AntialiasingMode, GameSettings, GraphicsPreset, ShadowQuality, UserSettings } from '../settings/GameSettings'
+import type { MenuUiSound } from './MainMenu'
 
 export interface SettingsPanelOptions {
   parent: HTMLElement
   settings: GameSettings
   onApply?: (settings: UserSettings) => void
   onClose?: () => void
+  onUiSound?: (kind: MenuUiSound) => void
 }
 
 const STYLE_ID = 'ringfall-settings-styles'
@@ -13,13 +15,15 @@ const SETTINGS_CSS = `
 .rf-settings-overlay {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
-  background: rgba(2, 4, 10, 0.62);
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  background:
+    linear-gradient(90deg, rgba(1, 2, 8, 0.78) 0%, rgba(1, 2, 8, 0.4) 42%, transparent 72%);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.25s ease, visibility 0.25s;
+  transition: opacity 0.22s ease, visibility 0.22s;
   z-index: 8;
 }
 .rf-settings-overlay.rf-open {
@@ -28,36 +32,41 @@ const SETTINGS_CSS = `
   pointer-events: auto;
 }
 .rf-settings-card {
-  width: min(420px, 92vw);
-  max-height: min(88vh, 640px);
+  width: min(26rem, 92vw);
+  max-height: none;
+  height: 100%;
   overflow-y: auto;
-  padding: 1.35rem 1.5rem 1.25rem;
-  border: 1px solid rgba(126, 200, 160, 0.35);
-  background: rgba(6, 12, 14, 0.96);
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.45);
+  margin-left: clamp(1.5rem, 7vw, 5.5rem);
+  padding: 2rem 1.35rem 2rem 0;
+  border: 0;
+  border-right: 1px solid rgba(180, 200, 220, 0.18);
+  background: transparent;
+  box-shadow: none;
+  animation: rf-settings-in 0.35s ease both;
 }
 .rf-settings-card h2 {
-  font-family: "Orbitron", sans-serif;
-  letter-spacing: 0.22em;
-  font-size: 0.85rem;
+  font-family: "Orbitron", "Chakra Petch", sans-serif;
+  letter-spacing: 0.28em;
+  font-size: 0.95rem;
   margin: 0 0 0.35rem;
-  color: #7ec8a0;
+  color: #f2f6fa;
 }
 .rf-settings-sub {
+  font-family: "Chakra Petch", sans-serif;
   font-size: 0.78rem;
-  color: rgba(180, 210, 195, 0.55);
-  margin: 0 0 1rem;
-  letter-spacing: 0.04em;
+  color: rgba(160, 178, 196, 0.62);
+  margin: 0 0 1.15rem;
+  letter-spacing: 0.06em;
 }
 .rf-settings-section {
-  font-family: "Orbitron", sans-serif;
+  font-family: "Chakra Petch", sans-serif;
   font-size: 0.62rem;
-  letter-spacing: 0.28em;
+  letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: rgba(196, 163, 90, 0.85);
-  margin: 1rem 0 0.5rem;
-  padding-top: 0.65rem;
-  border-top: 1px solid rgba(126, 200, 160, 0.12);
+  color: rgba(126, 200, 255, 0.9);
+  margin: 1.05rem 0 0.4rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid rgba(180, 200, 220, 0.14);
 }
 .rf-settings-section:first-of-type { border-top: none; padding-top: 0; margin-top: 0; }
 .rf-settings-row {
@@ -65,27 +74,29 @@ const SETTINGS_CSS = `
   grid-template-columns: 1fr auto;
   gap: 0.75rem;
   align-items: center;
-  padding: 0.5rem 0;
-  font-size: 0.88rem;
-  color: rgba(220, 235, 225, 0.88);
+  padding: 0.42rem 0;
+  font-family: "Chakra Petch", sans-serif;
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+  color: rgba(200, 214, 228, 0.88);
 }
 .rf-settings-row label { cursor: pointer; }
 .rf-settings-row select,
 .rf-settings-row input[type="range"] {
   width: 9.5rem;
-  accent-color: #7ec8a0;
+  accent-color: #7ec8ff;
   font-family: inherit;
   font-size: 0.82rem;
-  background: rgba(8, 16, 18, 0.9);
+  background: rgba(6, 10, 16, 0.85);
   color: #e8f0e8;
-  border: 1px solid rgba(126, 200, 160, 0.3);
-  border-radius: 2px;
-  padding: 0.25rem 0.35rem;
+  border: 1px solid rgba(126, 200, 255, 0.28);
+  border-radius: 0;
+  padding: 0.28rem 0.35rem;
 }
 .rf-settings-row input[type="checkbox"] {
-  width: 1.1rem;
-  height: 1.1rem;
-  accent-color: #7ec8a0;
+  width: 1.05rem;
+  height: 1.05rem;
+  accent-color: #7ec8ff;
   cursor: pointer;
 }
 .rf-settings-val {
@@ -93,38 +104,70 @@ const SETTINGS_CSS = `
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-size: 0.8rem;
-  color: rgba(196, 163, 90, 0.9);
+  color: rgba(126, 200, 255, 0.9);
 }
 .rf-settings-actions {
   display: flex;
-  gap: 0.65rem;
-  margin-top: 1.15rem;
+  gap: 0.75rem;
+  margin-top: 1.35rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(180, 200, 220, 0.14);
 }
 .rf-settings-btn {
   flex: 1;
-  font-family: "Orbitron", sans-serif;
+  font-family: "Chakra Petch", sans-serif;
   font-weight: 600;
-  font-size: 0.72rem;
-  letter-spacing: 0.18em;
+  font-size: 0.82rem;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   padding: 0.7rem 0.5rem;
-  border: 1px solid rgba(126, 200, 160, 0.45);
-  background: linear-gradient(180deg, rgba(126, 200, 160, 0.14), rgba(8, 16, 12, 0.35));
-  color: #f2f6f2;
+  border: 0;
+  border-bottom: 1px solid rgba(180, 200, 220, 0.35);
+  background: transparent;
+  color: rgba(210, 222, 234, 0.9);
   cursor: pointer;
+  text-align: left;
+  transition: color 0.12s ease, border-color 0.12s ease;
+}
+.rf-settings-btn:hover,
+.rf-settings-btn:focus-visible {
+  outline: none;
+  color: #f2f6fa;
+  border-bottom-color: #7ec8ff;
 }
 .rf-settings-btn.rf-ghost {
-  border-color: rgba(180, 200, 190, 0.25);
-  background: transparent;
+  border-bottom-color: rgba(180, 200, 220, 0.2);
+  color: rgba(160, 178, 196, 0.75);
+}
+@keyframes rf-settings-in {
+  from { opacity: 0; transform: translateX(-10px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@media (max-width: 700px) {
+  .rf-settings-overlay {
+    align-items: flex-end;
+    background: linear-gradient(180deg, rgba(2, 4, 10, 0.2), rgba(2, 4, 10, 0.92));
+  }
+  .rf-settings-card {
+    margin: 0;
+    width: 100%;
+    max-height: min(88vh, 640px);
+    height: auto;
+    padding: 1.15rem 1.1rem calc(1.25rem + env(safe-area-inset-bottom));
+    border-right: 0;
+    border-top: 1px solid rgba(180, 200, 220, 0.18);
+  }
 }
 `
 
 function ensureStyles(): void {
-  if (document.getElementById(STYLE_ID)) return
-  const style = document.createElement('style')
-  style.id = STYLE_ID
+  let style = document.getElementById(STYLE_ID) as HTMLStyleElement | null
+  if (!style) {
+    style = document.createElement('style')
+    style.id = STYLE_ID
+    document.head.appendChild(style)
+  }
   style.textContent = SETTINGS_CSS
-  document.head.appendChild(style)
 }
 
 export class SettingsPanel {
@@ -132,13 +175,16 @@ export class SettingsPanel {
   private readonly settings: GameSettings
   private readonly onApply?: (s: UserSettings) => void
   private readonly onClose?: () => void
+  private readonly onUiSound?: (kind: MenuUiSound) => void
   private unsub?: () => void
+  private readonly onKeyDown: (e: KeyboardEvent) => void
 
   constructor(opts: SettingsPanelOptions) {
     ensureStyles()
     this.settings = opts.settings
     this.onApply = opts.onApply
     this.onClose = opts.onClose
+    this.onUiSound = opts.onUiSound
 
     this.root = document.createElement('div')
     this.root.className = 'rf-settings-overlay'
@@ -150,7 +196,7 @@ export class SettingsPanel {
         <div class="rf-settings-body"></div>
         <div class="rf-settings-actions">
           <button type="button" class="rf-settings-btn rf-apply">Apply</button>
-          <button type="button" class="rf-settings-btn rf-ghost rf-close">Close</button>
+          <button type="button" class="rf-settings-btn rf-ghost rf-close">Back</button>
         </div>
       </div>
     `
@@ -158,12 +204,25 @@ export class SettingsPanel {
 
     const body = this.root.querySelector('.rf-settings-body') as HTMLElement
     this.buildForm(body)
-    this.root.querySelector('.rf-apply')!.addEventListener('click', () => this.emitApply())
+    this.root.querySelector('.rf-apply')!.addEventListener('click', () => {
+      this.onUiSound?.('select')
+      this.emitApply()
+      this.close()
+    })
     this.root.querySelector('.rf-close')!.addEventListener('click', () => this.close())
     this.root.addEventListener('click', (e) => {
       if (e.target === this.root) this.close()
     })
     this.root.querySelector('.rf-settings-card')!.addEventListener('click', (e) => e.stopPropagation())
+
+    this.onKeyDown = (e: KeyboardEvent) => {
+      if (!this.isOpen) return
+      if (e.key === 'Escape' || e.key === 'Backspace') {
+        e.preventDefault()
+        this.close()
+      }
+    }
+    window.addEventListener('keydown', this.onKeyDown)
 
     this.unsub = this.settings.subscribe(() => this.syncForm())
     this.syncForm()
@@ -173,9 +232,12 @@ export class SettingsPanel {
     this.root.classList.add('rf-open')
     this.root.setAttribute('aria-hidden', 'false')
     this.syncForm()
+    const closeBtn = this.root.querySelector('.rf-close') as HTMLButtonElement | null
+    closeBtn?.focus()
   }
 
   close(): void {
+    if (!this.isOpen) return
     this.root.classList.remove('rf-open')
     this.root.setAttribute('aria-hidden', 'true')
     this.onClose?.()
@@ -186,6 +248,7 @@ export class SettingsPanel {
   }
 
   dispose(): void {
+    window.removeEventListener('keydown', this.onKeyDown)
     this.unsub?.()
     this.root.remove()
   }
