@@ -155,6 +155,22 @@ export class AudioManager {
     this.blip(980, 0.07, 0.18, 0.05)
   }
 
+  /** Soft tick when the title-menu cursor moves. Original procedural tone. */
+  menuMove(): void {
+    this.blip(540, 0.035, 0.1)
+  }
+
+  /** Confirm / activate a title-menu item. */
+  menuSelect(): void {
+    this.blip(680, 0.045, 0.16)
+    this.blip(980, 0.055, 0.12, 0.04)
+  }
+
+  /** Leave a title sub-screen (settings back). */
+  menuBack(): void {
+    this.blip(420, 0.04, 0.12)
+  }
+
   hitmarker(): void {
     this.blip(1400, 0.03, 0.18)
     this.blip(2100, 0.025, 0.12, 0.02)
