@@ -19,7 +19,7 @@ const SETTINGS_CSS = `
   align-items: stretch;
   justify-content: flex-start;
   background:
-    linear-gradient(90deg, rgba(4, 8, 14, 0.78) 0%, rgba(4, 8, 14, 0.38) 42%, transparent 72%);
+    linear-gradient(90deg, rgba(1, 2, 8, 0.78) 0%, rgba(1, 2, 8, 0.4) 42%, transparent 72%);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -63,7 +63,7 @@ const SETTINGS_CSS = `
   font-size: 0.62rem;
   letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: rgba(212, 181, 106, 0.9);
+  color: rgba(126, 200, 255, 0.9);
   margin: 1.05rem 0 0.4rem;
   padding-top: 0.7rem;
   border-top: 1px solid rgba(180, 200, 220, 0.14);
@@ -84,19 +84,19 @@ const SETTINGS_CSS = `
 .rf-settings-row select,
 .rf-settings-row input[type="range"] {
   width: 9.5rem;
-  accent-color: #d4b56a;
+  accent-color: #7ec8ff;
   font-family: inherit;
   font-size: 0.82rem;
   background: rgba(6, 10, 16, 0.85);
   color: #e8f0e8;
-  border: 1px solid rgba(180, 200, 220, 0.28);
+  border: 1px solid rgba(126, 200, 255, 0.28);
   border-radius: 0;
   padding: 0.28rem 0.35rem;
 }
 .rf-settings-row input[type="checkbox"] {
   width: 1.05rem;
   height: 1.05rem;
-  accent-color: #d4b56a;
+  accent-color: #7ec8ff;
   cursor: pointer;
 }
 .rf-settings-val {
@@ -104,7 +104,7 @@ const SETTINGS_CSS = `
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-size: 0.8rem;
-  color: rgba(212, 181, 106, 0.9);
+  color: rgba(126, 200, 255, 0.9);
 }
 .rf-settings-actions {
   display: flex;
@@ -133,7 +133,7 @@ const SETTINGS_CSS = `
 .rf-settings-btn:focus-visible {
   outline: none;
   color: #f2f6fa;
-  border-bottom-color: #d4b56a;
+  border-bottom-color: #7ec8ff;
 }
 .rf-settings-btn.rf-ghost {
   border-bottom-color: rgba(180, 200, 220, 0.2);

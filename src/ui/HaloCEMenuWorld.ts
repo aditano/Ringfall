@@ -3,25 +3,25 @@ import { dressStandard, type RingfallAssets, type TextureSet } from '../renderin
 
 /**
  * Halo: Combat Evolved–inspired title backdrop.
- * Composition: standing on the ring — local terrain, the far arc rising
- * through the sky, and a gas giant beyond. Not a floating exterior torus.
- * Original procedural geometry + Poly Haven textures only.
+ * Orbital fly-around of Installation 04: ring interior + exterior shell,
+ * Threshold (gas giant), starfield, and a teal nebula key light.
+ * Matches CE menu composition (Halopedia / MobyGames reference) —
+ * not a ground vista. Original procedural geometry + Poly Haven only.
  */
 export class HaloCEMenuWorld {
   readonly root = new THREE.Group()
-  private readonly vista = new THREE.Group()
+  private readonly ringPivot = new THREE.Group()
   private readonly stars: THREE.Points
+  private readonly nebula: THREE.Mesh
   private readonly planet: THREE.Mesh
-  private readonly moon: THREE.Mesh
-  private ground: THREE.Mesh | null = null
+  private torusMesh: THREE.Mesh | null = null
   private innerBand: THREE.Mesh | null = null
-  private arcShell: THREE.Mesh | null = null
-  private readonly hills: THREE.Mesh[] = []
-  private readonly rocks: THREE.Mesh[] = []
+  private readonly plates: THREE.Mesh[] = []
   private readonly fill: THREE.AmbientLight
   private readonly hemi: THREE.HemisphereLight
-  private readonly sun: THREE.DirectionalLight
-  private readonly bounce: THREE.DirectionalLight
+  private readonly keyLight: THREE.DirectionalLight
+  private readonly rimLight: THREE.DirectionalLight
+  private readonly planetFill: THREE.DirectionalLight
   private elapsed = 0
   private prevFog: THREE.Fog | THREE.FogExp2 | null = null
   private prevBackground: THREE.Color | THREE.Texture | null = null
@@ -31,38 +31,42 @@ export class HaloCEMenuWorld {
     this.root.name = 'HaloCEMenuWorld'
     this.root.visible = false
 
-    // Daylight on the ring — warm sun, cool sky bounce
-    this.fill = new THREE.AmbientLight(0x6a7a88, 0.32)
+    // Deep space — cool fill, teal nebula key (CE top-right light)
+    this.fill = new THREE.AmbientLight(0x0a1220, 0.22)
     this.root.add(this.fill)
-    this.hemi = new THREE.HemisphereLight(0x9ec8ff, 0x3a4a28, 0.72)
+    this.hemi = new THREE.HemisphereLight(0x1a4060, 0x020408, 0.35)
     this.root.add(this.hemi)
-    this.sun = new THREE.DirectionalLight(0xfff0d8, 1.55)
-    this.sun.position.set(-28, 42, 18)
-    this.root.add(this.sun)
-    this.bounce = new THREE.DirectionalLight(0xb8d0ff, 0.35)
-    this.bounce.position.set(20, 8, -30)
-    this.root.add(this.bounce)
-
-    this.root.add(this.buildSkyDome())
+    this.keyLight = new THREE.DirectionalLight(0xa8e8ff, 1.35)
+    this.keyLight.position.set(55, 40, -25)
+    this.root.add(this.keyLight)
+    this.rimLight = new THREE.DirectionalLight(0xffe0b8, 0.45)
+    this.rimLight.position.set(-40, 10, 30)
+    this.root.add(this.rimLight)
+    this.planetFill = new THREE.DirectionalLight(0xd4a060, 0.55)
+    this.planetFill.position.set(-30, -20, 10)
+    this.root.add(this.planetFill)
 
     this.stars = this.buildStars()
     this.root.add(this.stars)
 
+    this.nebula = this.buildNebula()
+    this.nebula.position.set(42, 32, -85)
+    this.nebula.scale.setScalar(1.35)
+    this.root.add(this.nebula)
+
+    // Threshold — large gas giant occupying lower-left like the CE shot
     this.planet = this.buildGasGiant()
-    // Threshold-like: hangs beyond the far arc in the upper sky
-    this.planet.position.set(55, 55, -160)
-    this.planet.scale.setScalar(1.45)
+    this.planet.position.set(-42, -32, -48)
+    this.planet.scale.setScalar(1.55)
     this.root.add(this.planet)
 
-    this.moon = this.buildMoon()
-    this.moon.position.set(-42, 40, -95)
-    this.root.add(this.moon)
-
-    this.vista.add(this.buildGround())
-    this.vista.add(this.buildHills())
-    this.vista.add(this.buildRingArc())
-    this.vista.add(this.buildNearRocks())
-    this.root.add(this.vista)
+    this.ringPivot.add(this.buildRing())
+    // Frame as a massive thin curve filling the shot (CE composition)
+    this.ringPivot.position.set(2, -1, -12)
+    this.ringPivot.rotation.x = 1.05
+    this.ringPivot.rotation.y = -0.55
+    this.ringPivot.rotation.z = 0.28
+    this.root.add(this.ringPivot)
 
     scene.add(this.root)
   }
@@ -73,9 +77,8 @@ export class HaloCEMenuWorld {
     this.root.visible = true
     this.prevFog = (this.scene.fog as THREE.Fog | THREE.FogExp2 | null) ?? null
     this.prevBackground = this.scene.background as THREE.Color | THREE.Texture | null
-    // Soft distance haze like CE outdoor vistas
-    this.scene.fog = new THREE.Fog(0x7a96b0, 100, 320)
-    this.scene.background = new THREE.Color(0x5a7a98)
+    this.scene.fog = null
+    this.scene.background = new THREE.Color(0x010208)
   }
 
   hide(): void {
@@ -90,22 +93,27 @@ export class HaloCEMenuWorld {
     return this.active
   }
 
-  /** Slow heroic drift across the ring surface toward the distant arc. */
+  /**
+   * Slow orbital fly-around — camera moves about the ring showing
+   * interior band, exterior shell, and Threshold (CE menu behavior).
+   */
   updateCamera(camera: THREE.PerspectiveCamera, dt: number): void {
     this.elapsed += dt
-    this.planet.rotation.y += dt * 0.012
-    this.moon.rotation.y += dt * 0.02
-    this.stars.rotation.y += dt * 0.0015
+    this.ringPivot.rotation.y += dt * 0.045
+    this.planet.rotation.y += dt * 0.01
+    this.stars.rotation.y += dt * 0.0018
+    this.nebula.rotation.z += dt * 0.008
 
-    const t = this.elapsed * 0.07
-    // Eye-height on the ring surface, looking out along the bowl
+    const t = this.elapsed * 0.1
+    // Close fly-around: ring reads as a huge curve, not a distant donut
     camera.position.set(
-      -2 + Math.sin(t) * 1.2,
-      2.8 + Math.sin(t * 0.65) * 0.15,
-      22 + Math.cos(t * 0.5) * 0.9,
+      6 + Math.cos(t) * 3.5,
+      5 + Math.sin(t * 0.6) * 1.8,
+      11 + Math.sin(t * 0.45) * 2.2,
     )
-    camera.lookAt(18, 18, -55)
-    const nextFov = THREE.MathUtils.damp(camera.fov, 60, 3.2, dt)
+    const look = this.ringPivot.position
+    camera.lookAt(look.x - 4, look.y + 0.5, look.z - 6)
+    const nextFov = THREE.MathUtils.damp(camera.fov, 50, 3.5, dt)
     if (Math.abs(camera.fov - nextFov) > 0.04) {
       camera.fov = nextFov
       camera.updateProjectionMatrix()
@@ -114,59 +122,38 @@ export class HaloCEMenuWorld {
 
   /** Apply Poly Haven CC0 surfaces once the library finishes streaming. */
   dress(assets: RingfallAssets): void {
-    if (this.ground) {
-      const mat = this.ground.material as THREE.MeshStandardMaterial
-      dressStandard(mat, tiled(assets.grass, 28, 28), {
+    if (this.torusMesh) {
+      const mat = this.torusMesh.material as THREE.MeshStandardMaterial
+      dressStandard(mat, tiled(assets.concrete, 4, 48), {
         color: 0xffffff,
-        metalness: 0.02,
-        roughness: 0.92,
-        envMapIntensity: 0.35,
-        emissiveIntensity: 0.02,
-        normalScale: 0.85,
+        metalness: 0.72,
+        roughness: 0.36,
+        envMapIntensity: 1.2,
+        emissiveIntensity: 0.04,
+        normalScale: 0.65,
       })
     }
     if (this.innerBand) {
       const mat = this.innerBand.material as THREE.MeshStandardMaterial
-      dressStandard(mat, tiled(assets.grass, 18, 4), {
-        color: 0xffffff,
-        metalness: 0.03,
-        roughness: 0.9,
-        envMapIntensity: 0.4,
-        emissiveIntensity: 0.04,
-        normalScale: 0.7,
-      })
-    }
-    if (this.arcShell) {
-      const mat = this.arcShell.material as THREE.MeshStandardMaterial
-      dressStandard(mat, tiled(assets.concrete, 48, 3), {
-        color: 0xffffff,
-        metalness: 0.55,
-        roughness: 0.48,
-        envMapIntensity: 0.85,
-        emissiveIntensity: 0.03,
-        normalScale: 0.55,
-      })
-    }
-    for (const hill of this.hills) {
-      const mat = hill.material as THREE.MeshStandardMaterial
-      dressStandard(mat, tiled(assets.rock, 4, 4), {
+      dressStandard(mat, tiled(assets.grass, 3, 36), {
         color: 0xffffff,
         metalness: 0.04,
-        roughness: 0.9,
-        envMapIntensity: 0.3,
-        emissiveIntensity: 0.01,
-        normalScale: 0.9,
+        roughness: 0.88,
+        envMapIntensity: 0.45,
+        emissiveIntensity: 0.08,
+        normalScale: 0.75,
       })
     }
-    for (const rock of this.rocks) {
-      const mat = rock.material as THREE.MeshStandardMaterial
-      dressStandard(mat, tiled(assets.rock, 2, 2), {
+    for (const plate of this.plates) {
+      const mat = plate.material as THREE.MeshStandardMaterial
+      const lit = mat.emissiveIntensity > 0.1
+      dressStandard(mat, lit ? assets.forerunner : assets.concrete, {
         color: 0xffffff,
-        metalness: 0.05,
-        roughness: 0.88,
-        envMapIntensity: 0.28,
-        emissiveIntensity: 0.01,
-        normalScale: 1,
+        metalness: lit ? 0.82 : 0.55,
+        roughness: lit ? 0.28 : 0.45,
+        envMapIntensity: 1.1,
+        emissiveIntensity: lit ? 0.55 : 0.02,
+        normalScale: 0.6,
       })
     }
   }
@@ -183,45 +170,21 @@ export class HaloCEMenuWorld {
     })
   }
 
-  private buildSkyDome(): THREE.Mesh {
-    const geo = new THREE.SphereGeometry(280, 48, 24)
-    const canvas = document.createElement('canvas')
-    canvas.width = 4
-    canvas.height = 256
-    const ctx = canvas.getContext('2d')!
-    const grd = ctx.createLinearGradient(0, 0, 0, 256)
-    // Horizon haze → blue → near-space
-    grd.addColorStop(0, '#c8d8e8')
-    grd.addColorStop(0.35, '#6a9cc8')
-    grd.addColorStop(0.62, '#2a4a78')
-    grd.addColorStop(1, '#060a14')
-    ctx.fillStyle = grd
-    ctx.fillRect(0, 0, 4, 256)
-    const map = new THREE.CanvasTexture(canvas)
-    map.colorSpace = THREE.SRGBColorSpace
-    const mat = new THREE.MeshBasicMaterial({
-      map,
-      side: THREE.BackSide,
-      depthWrite: false,
-    })
-    return new THREE.Mesh(geo, mat)
-  }
-
   private buildStars(): THREE.Points {
-    const count = 1800
+    const count = 3500
     const positions = new Float32Array(count * 3)
     const colors = new Float32Array(count * 3)
     for (let i = 0; i < count; i++) {
-      // Upper hemisphere only — stars wash out near the bright horizon
-      const r = 160 + Math.random() * 100
+      const r = 90 + Math.random() * 260
       const theta = Math.random() * Math.PI * 2
-      const phi = Math.random() * Math.PI * 0.42
+      const phi = Math.acos(2 * Math.random() - 1)
       positions[i * 3] = r * Math.sin(phi) * Math.cos(theta)
-      positions[i * 3 + 1] = 40 + r * Math.cos(phi)
-      positions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta)
-      const c = 0.75 + Math.random() * 0.25
-      colors[i * 3] = c
-      colors[i * 3 + 1] = c
+      positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta)
+      positions[i * 3 + 2] = r * Math.cos(phi)
+      const teal = Math.random() > 0.82
+      const c = 0.65 + Math.random() * 0.35
+      colors[i * 3] = teal ? c * 0.7 : c
+      colors[i * 3 + 1] = teal ? c * 0.95 : c * 0.92
       colors[i * 3 + 2] = 1
     }
     const geo = new THREE.BufferGeometry()
@@ -230,46 +193,82 @@ export class HaloCEMenuWorld {
     return new THREE.Points(
       geo,
       new THREE.PointsMaterial({
-        size: 0.55,
+        size: 0.38,
         vertexColors: true,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.92,
         depthWrite: false,
         sizeAttenuation: true,
       }),
     )
   }
 
+  /** Soft teal nebula bloom — CE top-right light motif (original, not ripped art). */
+  private buildNebula(): THREE.Mesh {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 256
+    const ctx = canvas.getContext('2d')!
+    const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 128)
+    g.addColorStop(0, 'rgba(220, 250, 255, 0.95)')
+    g.addColorStop(0.25, 'rgba(120, 220, 240, 0.55)')
+    g.addColorStop(0.55, 'rgba(40, 120, 180, 0.22)')
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 30; i++) {
+      const x = 80 + Math.random() * 100
+      const y = 80 + Math.random() * 100
+      const rg = ctx.createRadialGradient(x, y, 0, x, y, 12 + Math.random() * 20)
+      rg.addColorStop(0, `rgba(180, 240, 255, ${0.15 + Math.random() * 0.25})`)
+      rg.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = rg
+      ctx.fillRect(0, 0, 256, 256)
+    }
+    const map = new THREE.CanvasTexture(canvas)
+    map.colorSpace = THREE.SRGBColorSpace
+    const mat = new THREE.MeshBasicMaterial({
+      map,
+      transparent: true,
+      opacity: 0.55,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    })
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(70, 70), mat)
+    mesh.renderOrder = -1
+    return mesh
+  }
+
   private buildGasGiant(): THREE.Mesh {
-    const geo = new THREE.SphereGeometry(22, 64, 40)
+    const geo = new THREE.SphereGeometry(28, 64, 40)
     const canvas = document.createElement('canvas')
     canvas.width = 512
     canvas.height = 256
     const ctx = canvas.getContext('2d')!
     const bands = [
-      ['#c4783a', 0],
-      ['#e8a868', 0.12],
-      ['#a85828', 0.22],
-      ['#d4924a', 0.34],
-      ['#8a4020', 0.48],
-      ['#c87840', 0.58],
-      ['#f0c890', 0.7],
-      ['#b06030', 0.82],
-      ['#6a3018', 1],
+      ['#6a3818', 0],
+      ['#a85828', 0.1],
+      ['#c87840', 0.2],
+      ['#8a4020', 0.32],
+      ['#d4924a', 0.42],
+      ['#b06030', 0.55],
+      ['#e8b878', 0.65],
+      ['#905028', 0.78],
+      ['#5a2810', 1],
     ] as const
     for (let i = 0; i < bands.length - 1; i++) {
       const y0 = bands[i]![1] * 256
       const y1 = bands[i + 1]![1] * 256
-      const g = ctx.createLinearGradient(0, y0, 0, y1)
-      g.addColorStop(0, bands[i]![0])
-      g.addColorStop(1, bands[i + 1]![0])
-      ctx.fillStyle = g
+      const grd = ctx.createLinearGradient(0, y0, 0, y1)
+      grd.addColorStop(0, bands[i]![0])
+      grd.addColorStop(1, bands[i + 1]![0])
+      ctx.fillStyle = grd
       ctx.fillRect(0, y0, 512, y1 - y0 + 1)
     }
-    for (let i = 0; i < 40; i++) {
-      ctx.fillStyle = `rgba(255,220,180,${0.03 + Math.random() * 0.06})`
+    for (let i = 0; i < 50; i++) {
+      ctx.fillStyle = `rgba(255, 210, 160, ${0.03 + Math.random() * 0.07})`
       ctx.beginPath()
-      ctx.ellipse(Math.random() * 512, Math.random() * 256, 40 + Math.random() * 80, 4 + Math.random() * 10, 0, 0, Math.PI * 2)
+      ctx.ellipse(Math.random() * 512, Math.random() * 256, 30 + Math.random() * 70, 3 + Math.random() * 8, 0, 0, Math.PI * 2)
       ctx.fill()
     }
     const map = new THREE.CanvasTexture(canvas)
@@ -278,16 +277,16 @@ export class HaloCEMenuWorld {
       map,
       roughness: 0.95,
       metalness: 0,
-      emissive: 0x402010,
-      emissiveIntensity: 0.12,
+      emissive: 0x3a1808,
+      emissiveIntensity: 0.18,
     })
     const mesh = new THREE.Mesh(geo, mat)
     const atmo = new THREE.Mesh(
-      new THREE.SphereGeometry(23.2, 32, 24),
+      new THREE.SphereGeometry(28.8, 32, 24),
       new THREE.MeshBasicMaterial({
-        color: 0xffc090,
+        color: 0xffb070,
         transparent: true,
-        opacity: 0.14,
+        opacity: 0.12,
         side: THREE.BackSide,
         depthWrite: false,
       }),
@@ -296,229 +295,78 @@ export class HaloCEMenuWorld {
     return mesh
   }
 
-  private buildMoon(): THREE.Mesh {
-    const geo = new THREE.SphereGeometry(3.2, 24, 16)
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0xb0b8c0,
-      roughness: 0.92,
-      metalness: 0.05,
-      emissive: 0x101418,
-      emissiveIntensity: 0.08,
-    })
-    return new THREE.Mesh(geo, mat)
-  }
-
-  private buildGround(): THREE.Group {
+  private buildRing(): THREE.Group {
     const g = new THREE.Group()
-    // Slightly cupped surface suggesting ring curvature underfoot
-    const geo = new THREE.PlaneGeometry(260, 260, 48, 48)
-    const pos = geo.attributes.position as THREE.BufferAttribute
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i)
-      const y = pos.getY(i)
-      const cup = (x * x + y * y) * 0.00035
-      const ripples = Math.sin(x * 0.08) * Math.cos(y * 0.06) * 0.55
-      pos.setZ(i, cup + ripples)
-    }
-    geo.computeVertexNormals()
-    const mat = new THREE.MeshStandardMaterial({
-      color: 0x4a6a3a,
-      roughness: 0.92,
-      metalness: 0.02,
-      emissive: 0x102010,
-      emissiveIntensity: 0.05,
-    })
-    const mesh = new THREE.Mesh(geo, mat)
-    mesh.rotation.x = -Math.PI / 2
-    mesh.position.y = -0.2
-    this.ground = mesh
-    g.add(mesh)
+    // Thin band relative to diameter — CE Installation 04 proportions
+    const major = 20
+    const tube = 0.52
 
-    // Near cliff / drop suggesting the ring edge off to the right
-    const cliff = new THREE.Mesh(
-      new THREE.BoxGeometry(8, 18, 120),
+    // Exterior shell — dark segmented metal
+    const torus = new THREE.Mesh(
+      new THREE.TorusGeometry(major, tube, 24, 256),
       new THREE.MeshStandardMaterial({
-        color: 0x5a6058,
-        roughness: 0.88,
-        metalness: 0.08,
+        color: 0x4a5564,
+        metalness: 0.72,
+        roughness: 0.38,
+        emissive: 0x0c1218,
+        emissiveIntensity: 0.14,
       }),
     )
-    cliff.position.set(52, -6, -20)
-    cliff.rotation.z = -0.08
-    this.hills.push(cliff)
-    g.add(cliff)
+    this.torusMesh = torus
+    g.add(torus)
 
-    return g
-  }
-
-  private buildHills(): THREE.Group {
-    const g = new THREE.Group()
-    // Low ridgelines — keep midground clear so the sky arc reads
-    const spots: [number, number, number, number, number][] = [
-      [-55, -40, 28, 4, 14],
-      [-30, -85, 36, 5.5, 18],
-      [10, -110, 42, 6, 22],
-      [48, -75, 24, 4.5, 16],
-      [-70, -100, 30, 5, 16],
-    ]
-    for (const [x, z, sx, sy, sz] of spots) {
-      const hill = new THREE.Mesh(
-        new THREE.SphereGeometry(1, 20, 14),
-        new THREE.MeshStandardMaterial({
-          color: 0x5a6a48,
-          roughness: 0.9,
-          metalness: 0.03,
-          emissive: 0x152010,
-          emissiveIntensity: 0.04,
-        }),
-      )
-      hill.position.set(x, sy * 0.35, z)
-      hill.scale.set(sx, sy, sz)
-      this.hills.push(hill)
-      g.add(hill)
-    }
-    return g
-  }
-
-  private buildNearRocks(): THREE.Group {
-    const g = new THREE.Group()
-    const spots: [number, number, number, number][] = [
-      [-5, 10, 0.9, 0.55],
-      [4, 13, 0.7, 0.4],
-      [-10, 18, 0.8, 0.5],
-    ]
-    for (const [x, z, s, h] of spots) {
-      const rock = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(1, 0),
-        new THREE.MeshStandardMaterial({
-          color: 0x6a6e68,
-          roughness: 0.86,
-          metalness: 0.06,
-        }),
-      )
-      rock.position.set(x, h * 0.5, z)
-      rock.scale.set(s, h, s * 0.85)
-      rock.rotation.set(Math.random(), Math.random(), Math.random())
-      this.rocks.push(rock)
-      g.add(rock)
-    }
-    return g
-  }
-
-  /**
-   * Far side of the ring as a sky ribbon — CE surface silhouette.
-   * Open ribbon strip (no extrusion end-caps) along a horizon-to-horizon curve.
-   */
-  private buildRingArc(): THREE.Group {
-    const g = new THREE.Group()
-    // Endpoints sit on the local horizon so the arc reads as our world, not a prop
-    const path = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-160, -2, 10),
-      new THREE.Vector3(-105, 16, -45),
-      new THREE.Vector3(-40, 42, -85),
-      new THREE.Vector3(35, 52, -95),
-      new THREE.Vector3(110, 34, -70),
-      new THREE.Vector3(170, 2, -5),
-    ])
-
-    const shell = new THREE.Mesh(
-      buildRibbonGeometry(path, 48, 6.5, 160),
-      new THREE.MeshStandardMaterial({
-        color: 0x7a8898,
-        metalness: 0.62,
-        roughness: 0.4,
-        emissive: 0x243448,
-        emissiveIntensity: 0.22,
-        side: THREE.DoubleSide,
-      }),
-    )
-    this.arcShell = shell
-    g.add(shell)
-
+    // Interior livable band — terrain facing the ring center
     const inner = new THREE.Mesh(
-      buildRibbonGeometry(path, 38, 0.5, 160),
+      new THREE.TorusGeometry(major, tube * 0.62, 18, 256),
       new THREE.MeshStandardMaterial({
-        color: 0x3f7048,
-        metalness: 0.08,
-        roughness: 0.84,
-        emissive: 0x1a4028,
-        emissiveIntensity: 0.2,
-        side: THREE.DoubleSide,
+        color: 0x3a6a48,
+        metalness: 0.06,
+        roughness: 0.85,
+        emissive: 0x1a3824,
+        emissiveIntensity: 0.32,
       }),
     )
-    // Camera-facing land strip on the inner surface
-    inner.position.add(new THREE.Vector3(0, 0.8, 3.5))
+    // Slightly inset so the green face reads as the inner surface
+    inner.scale.set(0.992, 0.992, 0.992)
     this.innerBand = inner
     g.add(inner)
 
+    // Segment lights flush on the inner face (not floating debris)
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * Math.PI * 2
+      const lit = i % 5 === 0
+      const plate = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 0.06, 0.55),
+        new THREE.MeshStandardMaterial({
+          color: 0x3a4550,
+          metalness: 0.8,
+          roughness: 0.3,
+          emissive: lit ? 0x7ad8ff : 0x000000,
+          emissiveIntensity: lit ? 0.65 : 0,
+        }),
+      )
+      const r = major - tube * 0.15
+      plate.position.set(Math.cos(a) * r, 0, Math.sin(a) * r)
+      plate.lookAt(0, 0, 0)
+      plate.rotateX(Math.PI / 2)
+      this.plates.push(plate)
+      g.add(plate)
+    }
+
     const glow = new THREE.Mesh(
-      new THREE.TubeGeometry(path, 80, 0.7, 8, false),
+      new THREE.TorusGeometry(major, 0.06, 8, 200),
       new THREE.MeshBasicMaterial({
-        color: 0xb0dcff,
+        color: 0x7ec8ff,
         transparent: true,
-        opacity: 0.26,
+        opacity: 0.28,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       }),
     )
-    glow.position.z += 4
     g.add(glow)
 
     return g
   }
-}
-
-/** Open rectangular ribbon along a curve — no end-cap spikes. */
-function buildRibbonGeometry(
-  path: THREE.CatmullRomCurve3,
-  width: number,
-  thickness: number,
-  segments: number,
-): THREE.BufferGeometry {
-  const frames = path.computeFrenetFrames(segments, false)
-  const halfW = width * 0.5
-  const halfT = thickness * 0.5
-  const positions: number[] = []
-  const normals: number[] = []
-  const uvs: number[] = []
-  const indices: number[] = []
-
-  for (let i = 0; i <= segments; i++) {
-    const u = i / segments
-    const point = path.getPointAt(u)
-    const N = frames.normals[i]!
-    const B = frames.binormals[i]!
-    // Four corners of the rectangular cross-section
-    const corners = [
-      point.clone().addScaledVector(B, -halfW).addScaledVector(N, -halfT),
-      point.clone().addScaledVector(B, halfW).addScaledVector(N, -halfT),
-      point.clone().addScaledVector(B, halfW).addScaledVector(N, halfT),
-      point.clone().addScaledVector(B, -halfW).addScaledVector(N, halfT),
-    ]
-    for (let c = 0; c < 4; c++) {
-      const p = corners[c]!
-      positions.push(p.x, p.y, p.z)
-      normals.push(N.x, N.y, N.z)
-      uvs.push(u * 8, c < 2 ? 0 : 1)
-    }
-    if (i < segments) {
-      const a = i * 4
-      const b = (i + 1) * 4
-      // two long faces (inner / outer) + two edge faces
-      indices.push(a, b, a + 1, a + 1, b, b + 1)
-      indices.push(a + 3, a + 2, b + 3, a + 2, b + 2, b + 3)
-      indices.push(a, a + 3, b, a + 3, b + 3, b)
-      indices.push(a + 1, b + 1, a + 2, a + 2, b + 1, b + 2)
-    }
-  }
-
-  const geo = new THREE.BufferGeometry()
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3))
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
-  geo.setIndex(indices)
-  geo.computeVertexNormals()
-  return geo
 }
 
 function tiled(set: TextureSet, repeatU: number, repeatV: number): TextureSet {

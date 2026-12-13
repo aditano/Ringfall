@@ -27,11 +27,11 @@ type MenuAction = 'campaign' | 'settings'
 
 const MENU_CSS = `
 .rf-menu {
-  --m-steel: #c8d4de;
-  --m-steel-dim: rgba(160, 178, 196, 0.55);
-  --m-select: #f2f6fa;
-  --m-accent: #d4b56a;
-  --m-line: rgba(180, 200, 220, 0.22);
+  --m-steel: #9ec8e8;
+  --m-steel-dim: rgba(120, 170, 210, 0.48);
+  --m-select: #f0f8ff;
+  --m-accent: #7ec8ff;
+  --m-line: rgba(126, 200, 255, 0.22);
   position: absolute;
   inset: 0;
   z-index: 60;
@@ -54,8 +54,8 @@ const MENU_CSS = `
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgba(4, 8, 14, 0.78) 0%, rgba(4, 8, 14, 0.42) 30%, rgba(4, 8, 14, 0.08) 54%, transparent 72%),
-    linear-gradient(180deg, rgba(8, 14, 22, 0.22) 0%, transparent 32%, transparent 70%, rgba(6, 12, 18, 0.35) 100%);
+    linear-gradient(90deg, rgba(1, 2, 8, 0.72) 0%, rgba(1, 2, 8, 0.38) 28%, rgba(1, 2, 8, 0.08) 52%, transparent 70%),
+    linear-gradient(180deg, rgba(1, 2, 8, 0.28) 0%, transparent 30%, transparent 72%, rgba(1, 2, 8, 0.4) 100%);
   pointer-events: none;
 }
 .rf-menu-chrome {
@@ -92,10 +92,10 @@ const MENU_CSS = `
   margin: 0;
   color: #f4f7fa;
   text-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.18),
+    0 0 28px rgba(126, 200, 255, 0.35),
     0 2px 0 rgba(0, 0, 0, 0.55),
     0 12px 40px rgba(0, 0, 0, 0.55);
-  background: linear-gradient(180deg, #ffffff 0%, #dce6ef 42%, #8fa3b8 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #c8e4f8 45%, #6a9cc8 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -164,7 +164,7 @@ const MENU_CSS = `
 }
 .rf-menu-item.rf-selected {
   color: var(--m-select);
-  text-shadow: 0 0 18px rgba(212, 181, 106, 0.28);
+  text-shadow: 0 0 22px rgba(126, 200, 255, 0.55), 0 0 6px rgba(255, 255, 255, 0.35);
   transform: translateX(2px);
 }
 .rf-menu-item.rf-selected::before {
