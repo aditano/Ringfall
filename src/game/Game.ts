@@ -218,6 +218,12 @@ export class Game {
       settings: this.settings,
       onPlay: () => this.start(),
       onSettingsApply: () => this.applySettings(),
+      onUiSound: (kind) => {
+        void this.audio.resume()
+        if (kind === 'move') this.audio.menuMove()
+        else if (kind === 'select') this.audio.menuSelect()
+        else this.audio.menuBack()
+      },
       requestPointerLockTarget: this.renderer.renderer.domElement,
     })
     this.statusEl = this.menu.root.querySelector('.rf-menu-sub') as HTMLElement | null
@@ -352,7 +358,7 @@ export class Game {
     this.sky.sky.visible = false
     this.lighting.lightShafts.visible = false
     this.weapons.group.visible = false
-    this.renderer.setBloom(0.32)
+    this.renderer.setBloom(0.22)
     this.applyEnvironment()
     this.renderer.setPointerCapture(false)
   }

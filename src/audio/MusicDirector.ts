@@ -1,6 +1,8 @@
 /**
- * Dynamic layered music + Halo CE–inspired Gregorian choir bed.
- * All procedural — original composition, not licensed Halo audio.
+ * Dynamic layered music + original Gregorian-monk-style choir bed.
+ * Sonic benchmark: CE menu Halo Theme chant vibe (dark, atmospheric male choir)
+ * and the serene close of Brothers in Arms — zero CE samples / OST audio.
+ * All procedural synthesis; original Ringfall composition.
  */
 
 export type MusicMode = 'menu' | 'explore' | 'combat' | 'victory' | 'silence'
@@ -12,18 +14,27 @@ export class MusicDirector {
   private intensity = 0
   private targetIntensity = 0
   private started = false
-  private voices: Array<{ osc: OscillatorNode; gain: GainNode; base: number }> = []
+  private voices: Array<{ osc: OscillatorNode; gain: GainNode; filt: BiquadFilterNode; base: number }> =
+    []
   private pads: Array<{ osc: OscillatorNode; gain: GainNode }> = []
   private combatPulse: { osc: OscillatorNode; gain: GainNode; lfo: OscillatorNode } | null = null
   private percussionTimer: number | null = null
   private choirTimer: number | null = null
+  private phraseIndex = 0
   private chordIndex = 0
-  private readonly menuChords = [
-    // Dorian / Aeolian-flavored open fifths — solemn, not a Halo transcription
-    [110, 146.83, 164.81, 220],
-    [98, 146.83, 196, 233.08],
-    [87.31, 130.81, 174.61, 220],
-    [123.47, 164.81, 185, 246.94],
+  /**
+   * Menu: four-phrase monk chant in an E-Dorian-ish color (~95 bpm phrasing).
+   * Open fifths + mild seconds — solemn space atmosphere, not a CE transcription.
+   */
+  private readonly menuPhrases = [
+    // Phrase 1 — opening drone lift
+    [82.41, 123.47, 164.81, 246.94, 329.63],
+    // Phrase 2 — rise
+    [92.5, 138.59, 185.0, 277.18, 369.99],
+    // Phrase 3 — settle (Brothers-in-Arms–adjacent serene close, original)
+    [73.42, 110.0, 146.83, 220.0, 293.66],
+    // Phrase 4 — return / amen cadence
+    [82.41, 123.47, 164.81, 246.94, 311.13],
   ]
   private readonly exploreChords = [
     [130.81, 164.81, 196, 261.63],
@@ -73,37 +84,43 @@ export class MusicDirector {
     const ctx = this.ctx
     const bus = this.musicBus
 
-    // Soft reverb
+    // Soft cathedral reverb — darker wet mix for menu monk chants
     const convolver = ctx.createConvolver()
     convolver.buffer = this.makeReverbImpulse(2.8)
     const revGain = ctx.createGain()
-    revGain.gain.value = 0.45
+    revGain.gain.value = 0.55
     const dry = ctx.createGain()
-    dry.gain.value = 0.7
+    dry.gain.value = 0.62
     dry.connect(bus)
     convolver.connect(revGain)
     revGain.connect(bus)
 
-    // Choir voices (4)
-    for (let i = 0; i < 4; i++) {
+    // Male-choir cluster (6) — sine/triangle stack + formant-ish bandpass
+    for (let i = 0; i < 6; i++) {
       const osc = ctx.createOscillator()
-      osc.type = i % 2 === 0 ? 'sine' : 'triangle'
+      osc.type = i % 3 === 0 ? 'sine' : 'triangle'
       const gain = ctx.createGain()
       gain.gain.value = 0.0001
       const filt = ctx.createBiquadFilter()
-      filt.type = 'lowpass'
-      filt.frequency.value = 1200 + i * 200
-      filt.Q.value = 0.7
+      // Formant-ish band around male vowel region
+      filt.type = 'bandpass'
+      filt.frequency.value = 520 + i * 90
+      filt.Q.value = 1.1
+      const low = ctx.createBiquadFilter()
+      low.type = 'lowpass'
+      low.frequency.value = 1400 + i * 120
+      low.Q.value = 0.6
       osc.connect(filt)
-      filt.connect(gain)
+      filt.connect(low)
+      low.connect(gain)
       gain.connect(dry)
       gain.connect(convolver)
       osc.start()
-      this.voices.push({ osc, gain, base: 110 })
+      this.voices.push({ osc, gain, filt, base: 110 })
     }
 
-    // Deep pads
-    for (let i = 0; i < 2; i++) {
+    // Deep pads + sub drone under the chant
+    for (let i = 0; i < 3; i++) {
       const osc = ctx.createOscillator()
       osc.type = 'sine'
       const gain = ctx.createGain()
@@ -111,7 +128,7 @@ export class MusicDirector {
       osc.connect(gain)
       gain.connect(dry)
       gain.connect(convolver)
-      osc.frequency.value = 55 * (i + 1)
+      osc.frequency.value = 41.2 * (i + 1)
       osc.start()
       this.pads.push({ osc, gain })
     }
@@ -150,33 +167,47 @@ export class MusicDirector {
         this.choirTimer = window.setTimeout(tick, 2000)
         return
       }
-      const chords =
-        this.mode === 'menu'
-          ? this.menuChords
-          : this.mode === 'combat'
-            ? this.combatChords
-            : this.exploreChords
+      const t = this.ctx.currentTime
+      if (this.mode === 'menu') {
+        this.phraseIndex = (this.phraseIndex + 1) % this.menuPhrases.length
+        const phrase = this.menuPhrases[this.phraseIndex]!
+        for (let i = 0; i < this.voices.length; i++) {
+          const v = this.voices[i]!
+          const freq = phrase[i % phrase.length]! * (1 + (Math.random() - 0.5) * 0.003)
+          v.osc.frequency.setTargetAtTime(freq, t, 1.1)
+          // Slow vowel drift — monk-like formant motion
+          v.filt.frequency.setTargetAtTime(480 + (i % 3) * 140 + Math.random() * 40, t, 1.4)
+          const vol = 0.038 + (i < 3 ? 0.018 : 0.008)
+          v.gain.gain.setTargetAtTime(vol, t, 1.6)
+        }
+        for (let i = 0; i < this.pads.length; i++) {
+          const p = this.pads[i]!
+          p.osc.frequency.setTargetAtTime(phrase[0]! / (i + 1), t, 2.0)
+          p.gain.gain.setTargetAtTime(i === 0 ? 0.075 : 0.04, t, 1.8)
+        }
+        // ~95 bpm four-phrase bed: ~2.5s per phrase with slight rubato
+        const hold = 2400 + Math.random() * 400
+        this.choirTimer = window.setTimeout(tick, hold)
+        return
+      }
+
+      const chords = this.mode === 'combat' ? this.combatChords : this.exploreChords
       this.chordIndex = (this.chordIndex + 1) % chords.length
       const chord = chords[this.chordIndex]!
-      const t = this.ctx.currentTime
       for (let i = 0; i < this.voices.length; i++) {
         const v = this.voices[i]!
         const freq = chord[i % chord.length]! * (1 + (Math.random() - 0.5) * 0.004)
         v.osc.frequency.setTargetAtTime(freq, t, 0.8)
-        const vol =
-          this.mode === 'menu'
-            ? 0.045 + i * 0.01
-            : this.mode === 'combat'
-              ? 0.03 + this.intensity * 0.04
-              : 0.025
+        v.filt.frequency.setTargetAtTime(700 + i * 80, t, 1.0)
+        const vol = this.mode === 'combat' ? 0.03 + this.intensity * 0.04 : 0.025
         v.gain.gain.setTargetAtTime(vol, t, 1.2)
       }
       for (let i = 0; i < this.pads.length; i++) {
         const p = this.pads[i]!
         p.osc.frequency.setTargetAtTime(chord[0]! / (i + 1), t, 1.5)
-        p.gain.gain.setTargetAtTime(this.mode === 'menu' ? 0.06 : 0.035, t, 1.5)
+        p.gain.gain.setTargetAtTime(0.035, t, 1.5)
       }
-      const hold = this.mode === 'menu' ? 5200 + Math.random() * 1800 : 3200 + Math.random() * 1200
+      const hold = 3200 + Math.random() * 1200
       this.choirTimer = window.setTimeout(tick, hold)
     }
     tick()
