@@ -19,7 +19,7 @@ const SETTINGS_CSS = `
   align-items: stretch;
   justify-content: flex-start;
   background:
-    linear-gradient(90deg, rgba(2, 4, 10, 0.72) 0%, rgba(2, 4, 10, 0.35) 42%, transparent 70%);
+    linear-gradient(90deg, rgba(4, 8, 14, 0.78) 0%, rgba(4, 8, 14, 0.38) 42%, transparent 72%);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;

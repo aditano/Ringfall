@@ -54,8 +54,8 @@ const MENU_CSS = `
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, rgba(2, 4, 10, 0.88) 0%, rgba(2, 4, 10, 0.55) 28%, rgba(2, 4, 10, 0.12) 52%, transparent 68%),
-    linear-gradient(180deg, rgba(2, 4, 10, 0.35) 0%, transparent 28%, transparent 72%, rgba(2, 4, 10, 0.45) 100%);
+    linear-gradient(90deg, rgba(4, 8, 14, 0.78) 0%, rgba(4, 8, 14, 0.42) 30%, rgba(4, 8, 14, 0.08) 54%, transparent 72%),
+    linear-gradient(180deg, rgba(8, 14, 22, 0.22) 0%, transparent 32%, transparent 70%, rgba(6, 12, 18, 0.35) 100%);
   pointer-events: none;
 }
 .rf-menu-chrome {
