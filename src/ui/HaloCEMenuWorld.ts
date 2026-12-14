@@ -2,9 +2,10 @@ import * as THREE from 'three'
 import { dressStandard, type RingfallAssets, type TextureSet } from '../rendering/AssetLibrary'
 
 /**
- * Title backdrop — dramatic CE silhouette mood with wedding-ring geometry:
- * one Installation-04 ring with flat outer (metal) and flat inner (terrain) faces,
- * Threshold limb + star corona, framing centered (nudged down/right vs silhouette C).
+ * Title backdrop — CE menu orbital angle with wedding-ring geometry:
+ * one Installation-04 ring (flat metal exterior + green interior band),
+ * camera near the outer hull so the arc sweeps bottom-left → top/right
+ * (CE MobyGames / Halopedia), Threshold lower-left, star key upper-right.
  */
 export class HaloCEMenuWorld {
   readonly root = new THREE.Group()
@@ -23,6 +24,8 @@ export class HaloCEMenuWorld {
   private prevFog: THREE.Fog | THREE.FogExp2 | null = null
   private prevBackground: THREE.Color | THREE.Texture | null = null
   private active = false
+  /** Major radius — large vs band thickness so CE scale reads (wedding profile unchanged). */
+  private readonly major = 18
 
   constructor(private scene: THREE.Scene) {
     this.root.name = 'HaloCEMenuWorld'
@@ -33,43 +36,44 @@ export class HaloCEMenuWorld {
     this.hemi = new THREE.HemisphereLight(0x0c1420, 0x000000, 0.16)
     this.root.add(this.hemi)
 
-    // Star behind the ring aperture — primary silhouette backlight
-    this.backlight = new THREE.PointLight(0xffe2b8, 5.5, 140, 1.45)
-    this.backlight.position.set(10, 6, -44)
+    // Teal/warm key from upper-right (CE nebula side)
+    this.backlight = new THREE.PointLight(0xffe2b8, 4.2, 160, 1.35)
+    this.backlight.position.set(48, 34, -70)
     this.root.add(this.backlight)
 
-    this.rimLight = new THREE.DirectionalLight(0xd0e8ff, 2.1)
-    this.rimLight.position.set(36, 22, -48)
+    this.rimLight = new THREE.DirectionalLight(0xa8e8ff, 1.6)
+    this.rimLight.position.set(55, 40, -25)
     this.root.add(this.rimLight)
 
-    const warmLimb = new THREE.DirectionalLight(0xff9a50, 0.55)
-    warmLimb.position.set(-30, -12, -10)
+    const warmLimb = new THREE.DirectionalLight(0xff9a50, 0.65)
+    warmLimb.position.set(-40, -20, 10)
     this.root.add(warmLimb)
 
-    // Soft fill on the inner habitat so green terrain reads in silhouette
-    const habitatFill = new THREE.DirectionalLight(0x6aad78, 0.35)
-    habitatFill.position.set(0, 4, 18)
+    const habitatFill = new THREE.DirectionalLight(0x6aad78, 0.38)
+    habitatFill.position.set(8, 10, 16)
     this.root.add(habitatFill)
 
     this.stars = this.buildStars()
     this.root.add(this.stars)
 
-    // Threshold: gas giant limb lower-left — not filling the aperture
+    // Threshold — large lower-left limb, kept in frame beside the near hull
     this.planet = this.buildPlanet()
-    this.planet.position.set(-28, -20, -58)
-    this.planet.scale.setScalar(0.85)
+    this.planet.position.set(-28, -26, -38)
+    this.planet.scale.setScalar(1.35)
     this.root.add(this.planet)
 
     this.corona = this.buildCorona()
-    this.corona.position.copy(this.backlight.position)
+    this.corona.position.set(42, 32, -85)
+    this.corona.scale.setScalar(1.35)
+    this.backlight.position.copy(this.corona.position)
     this.root.add(this.corona)
 
-    // Single wedding-ring Installation-04 — aperture near screen center (down + right vs C)
+    // CE composition tilt: near hull bottom-left → arc sweeps up/away to the right
     this.ringPivot.add(this.buildRing())
-    this.ringPivot.position.set(2.4, -1.2, -10)
-    this.ringPivot.rotation.x = 0.68
-    this.ringPivot.rotation.z = -0.35
-    this.ringPivot.rotation.y = 0.06
+    this.ringPivot.position.set(3, -2.5, -11)
+    this.ringPivot.rotation.x = 1.08
+    this.ringPivot.rotation.y = 0.48
+    this.ringPivot.rotation.z = -0.32
     this.root.add(this.ringPivot)
 
     scene.add(this.root)
@@ -97,30 +101,30 @@ export class HaloCEMenuWorld {
     return this.active
   }
 
-  /** Orbit that keeps a clean single-ring oval with the aperture near screen center. */
+  /**
+   * CE menu orbital fly-around (world-space): close enough that the ring reads as
+   * a huge curve — outer shell + interior band + Threshold — not a distant hoop.
+   */
   updateCamera(camera: THREE.PerspectiveCamera, dt: number): void {
     this.elapsed += dt
-    this.ringPivot.rotation.y += dt * 0.042
-    this.planet.rotation.y += dt * 0.015
+    this.ringPivot.rotation.y += dt * 0.03
+    this.planet.rotation.y += dt * 0.01
     this.stars.rotation.y += dt * 0.0018
     this.corona.lookAt(camera.position)
 
-    const t = this.elapsed * 0.11
-    // Narrow yaw so the ring never goes edge-on (crossed-pipe look)
-    const yaw = 0.02 + Math.sin(t) * 0.14
-    const bob = Math.sin(t * 0.5) * 0.55
-    const focus = this.ringPivot.position
+    const t = this.elapsed * 0.09
+    // Close fly-around: ring as a massive CE curve (narrow path, never edge-on pipes)
     camera.position.set(
-      focus.x + Math.sin(yaw) * 13.2 + 0.6,
-      focus.y + 1.15 + bob,
-      focus.z + Math.cos(yaw) * 15.2 + 6.8,
+      -1.5 + Math.cos(t) * 2.2,
+      5.2 + Math.sin(t * 0.55) * 1.0,
+      13 + Math.sin(t * 0.4) * 1.4,
     )
-    // Dead-center the aperture (left chrome overlays; ring still reads centered)
-    camera.lookAt(focus.x, focus.y, focus.z)
-    // Snap FOV on first frames so screenshots / first paint aren't mid-dolly
-    const targetFov = 44
+    const look = this.ringPivot.position
+    // Bias look along the CE sweep: near hull BL → aperture / far arc UR
+    camera.lookAt(look.x + 4, look.y + 1.6, look.z - 6)
+    const targetFov = 48
     const nextFov =
-      this.elapsed < 0.25 ? targetFov : THREE.MathUtils.damp(camera.fov, targetFov, 4, dt)
+      this.elapsed < 0.25 ? targetFov : THREE.MathUtils.damp(camera.fov, targetFov, 3.5, dt)
     if (Math.abs(camera.fov - nextFov) > 0.02) {
       camera.fov = nextFov
       camera.updateProjectionMatrix()
@@ -294,11 +298,11 @@ export class HaloCEMenuWorld {
    */
   private buildRing(): THREE.Group {
     const g = new THREE.Group()
-    const major = 10.5
+    const major = this.major
     // Thin rectangular cross-section (wedding band) — flat faces, not a round tube
-    const bandWidth = 0.38
-    const wallHeight = 1.55
-    const segments = 192
+    const bandWidth = 0.52
+    const wallHeight = 2.1
+    const segments = 220
     const innerR = major - bandWidth / 2
     const outerR = major + bandWidth / 2
 
