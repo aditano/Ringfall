@@ -2,17 +2,20 @@ import * as THREE from 'three'
 import { dressStandard, type RingfallAssets, type TextureSet } from '../rendering/AssetLibrary'
 
 /**
- * Halo: Combat Evolved–inspired title backdrop:
- * starfield, planet, and a slowly orbiting ringworld in deep space.
+ * Title backdrop — dramatic CE silhouette mood with wedding-ring geometry:
+ * one Installation-04 ring with flat outer (metal) and flat inner (terrain) faces,
+ * Threshold limb + star corona, framing centered (nudged down/right vs silhouette C).
  */
 export class HaloCEMenuWorld {
   readonly root = new THREE.Group()
   private readonly ringPivot = new THREE.Group()
   private readonly stars: THREE.Points
   private readonly planet: THREE.Mesh
-  private torusMesh: THREE.Mesh | null = null
+  private readonly backlight: THREE.PointLight
+  private readonly corona: THREE.Mesh
+  private outerShell: THREE.Mesh | null = null
   private innerBand: THREE.Mesh | null = null
-  private readonly plates: THREE.Mesh[] = []
+  private readonly metalFaces: THREE.Mesh[] = []
   private readonly rimLight: THREE.DirectionalLight
   private readonly fill: THREE.AmbientLight
   private readonly hemi: THREE.HemisphereLight
@@ -25,29 +28,48 @@ export class HaloCEMenuWorld {
     this.root.name = 'HaloCEMenuWorld'
     this.root.visible = false
 
-    // Deep space
-    this.fill = new THREE.AmbientLight(0x1a2030, 0.35)
+    this.fill = new THREE.AmbientLight(0x05070c, 0.1)
     this.root.add(this.fill)
-    this.hemi = new THREE.HemisphereLight(0x2a4060, 0x050508, 0.4)
+    this.hemi = new THREE.HemisphereLight(0x0c1420, 0x000000, 0.16)
     this.root.add(this.hemi)
-    this.rimLight = new THREE.DirectionalLight(0xa8c8ff, 1.4)
-    this.rimLight.position.set(-40, 20, 30)
+
+    // Star behind the ring aperture — primary silhouette backlight
+    this.backlight = new THREE.PointLight(0xffe2b8, 5.5, 140, 1.45)
+    this.backlight.position.set(10, 6, -44)
+    this.root.add(this.backlight)
+
+    this.rimLight = new THREE.DirectionalLight(0xd0e8ff, 2.1)
+    this.rimLight.position.set(36, 22, -48)
     this.root.add(this.rimLight)
-    const key = new THREE.DirectionalLight(0xffe6c8, 0.55)
-    key.position.set(30, 10, -20)
-    this.root.add(key)
+
+    const warmLimb = new THREE.DirectionalLight(0xff9a50, 0.55)
+    warmLimb.position.set(-30, -12, -10)
+    this.root.add(warmLimb)
+
+    // Soft fill on the inner habitat so green terrain reads in silhouette
+    const habitatFill = new THREE.DirectionalLight(0x6aad78, 0.35)
+    habitatFill.position.set(0, 4, 18)
+    this.root.add(habitatFill)
 
     this.stars = this.buildStars()
     this.root.add(this.stars)
 
+    // Threshold: gas giant limb lower-left — not filling the aperture
     this.planet = this.buildPlanet()
-    this.planet.position.set(-18, -6, -40)
+    this.planet.position.set(-28, -20, -58)
+    this.planet.scale.setScalar(0.85)
     this.root.add(this.planet)
 
+    this.corona = this.buildCorona()
+    this.corona.position.copy(this.backlight.position)
+    this.root.add(this.corona)
+
+    // Single wedding-ring Installation-04 — aperture near screen center (down + right vs C)
     this.ringPivot.add(this.buildRing())
-    this.ringPivot.position.set(6, -2, -8)
-    this.ringPivot.rotation.x = 0.55
-    this.ringPivot.rotation.z = -0.25
+    this.ringPivot.position.set(2.4, -1.2, -10)
+    this.ringPivot.rotation.x = 0.68
+    this.ringPivot.rotation.z = -0.35
+    this.ringPivot.rotation.y = 0.06
     this.root.add(this.ringPivot)
 
     scene.add(this.root)
@@ -60,7 +82,7 @@ export class HaloCEMenuWorld {
     this.prevFog = (this.scene.fog as THREE.Fog | THREE.FogExp2 | null) ?? null
     this.prevBackground = this.scene.background as THREE.Color | THREE.Texture | null
     this.scene.fog = null
-    this.scene.background = new THREE.Color(0x02040a)
+    this.scene.background = new THREE.Color(0x000104)
   }
 
   hide(): void {
@@ -75,73 +97,74 @@ export class HaloCEMenuWorld {
     return this.active
   }
 
-  /** Slow heroic orbit — camera looks at the ring from a drifting vantage. */
+  /** Orbit that keeps a clean single-ring oval with the aperture near screen center. */
   updateCamera(camera: THREE.PerspectiveCamera, dt: number): void {
     this.elapsed += dt
-    this.ringPivot.rotation.y += dt * 0.08
-    this.planet.rotation.y += dt * 0.02
-    this.stars.rotation.y += dt * 0.003
+    this.ringPivot.rotation.y += dt * 0.042
+    this.planet.rotation.y += dt * 0.015
+    this.stars.rotation.y += dt * 0.0018
+    this.corona.lookAt(camera.position)
 
-    const t = this.elapsed * 0.15
-    const r = 22
+    const t = this.elapsed * 0.11
+    // Narrow yaw so the ring never goes edge-on (crossed-pipe look)
+    const yaw = 0.02 + Math.sin(t) * 0.14
+    const bob = Math.sin(t * 0.5) * 0.55
+    const focus = this.ringPivot.position
     camera.position.set(
-      Math.cos(t) * r * 0.55 + 4,
-      4 + Math.sin(t * 0.6) * 1.2,
-      14 + Math.sin(t * 0.4) * 2,
+      focus.x + Math.sin(yaw) * 13.2 + 0.6,
+      focus.y + 1.15 + bob,
+      focus.z + Math.cos(yaw) * 15.2 + 6.8,
     )
-    camera.lookAt(this.ringPivot.position.x, this.ringPivot.position.y + 1, this.ringPivot.position.z)
-    const nextFov = THREE.MathUtils.damp(camera.fov, 48, 4, dt)
-    if (Math.abs(camera.fov - nextFov) > 0.05) {
+    // Dead-center the aperture (left chrome overlays; ring still reads centered)
+    camera.lookAt(focus.x, focus.y, focus.z)
+    // Snap FOV on first frames so screenshots / first paint aren't mid-dolly
+    const targetFov = 44
+    const nextFov =
+      this.elapsed < 0.25 ? targetFov : THREE.MathUtils.damp(camera.fov, targetFov, 4, dt)
+    if (Math.abs(camera.fov - nextFov) > 0.02) {
       camera.fov = nextFov
       camera.updateProjectionMatrix()
     }
   }
 
-  /** Swap the flat title meshes for tiled CC0 metal and ground. */
+  /** Dress outer metal / inner terrain; keep Threshold procedural. */
   dress(assets: RingfallAssets): void {
-    if (this.torusMesh) {
-      const mat = this.torusMesh.material as THREE.MeshStandardMaterial
+    if (this.outerShell) {
+      const mat = this.outerShell.material as THREE.MeshStandardMaterial
+      dressStandard(mat, tiled(assets.concrete, 4, 48), {
+        color: 0xffffff,
+        metalness: 0.9,
+        roughness: 0.28,
+        envMapIntensity: 0.4,
+        emissiveIntensity: 0.01,
+        normalScale: 0.45,
+      })
+      mat.color.setHex(0x0e1218)
+    }
+    for (const face of this.metalFaces) {
+      const mat = face.material as THREE.MeshStandardMaterial
       dressStandard(mat, tiled(assets.concrete, 3, 36), {
         color: 0xffffff,
-        metalness: 0.62,
-        roughness: 0.42,
-        envMapIntensity: 1.15,
-        emissiveIntensity: 0.04,
-        normalScale: 0.7,
+        metalness: 0.86,
+        roughness: 0.32,
+        envMapIntensity: 0.38,
+        emissiveIntensity: 0.012,
+        normalScale: 0.4,
       })
+      mat.color.setHex(0x12161c)
     }
     if (this.innerBand) {
       const mat = this.innerBand.material as THREE.MeshStandardMaterial
-      dressStandard(mat, tiled(assets.grass, 2, 28), {
-        color: 0xffffff,
-        metalness: 0.04,
-        roughness: 0.88,
-        envMapIntensity: 0.4,
-        emissiveIntensity: 0.06,
-        normalScale: 0.8,
-      })
+      // Keep procedural land/ocean map; borrow grass normals for relief
+      const grass = tiled(assets.grass, 3, 32)
+      mat.normalMap = grass.normal
+      mat.roughnessMap = grass.rough
+      mat.metalness = 0.03
+      mat.roughness = 0.9
+      mat.envMapIntensity = 0.22
+      mat.emissiveIntensity = 0.22
+      mat.needsUpdate = true
     }
-    for (const plate of this.plates) {
-      const mat = plate.material as THREE.MeshStandardMaterial
-      const lit = mat.emissiveIntensity > 0.1
-      dressStandard(mat, lit ? assets.forerunner : assets.concrete, {
-        color: 0xffffff,
-        metalness: lit ? 0.78 : 0.5,
-        roughness: lit ? 0.32 : 0.48,
-        envMapIntensity: 1.05,
-        emissiveIntensity: lit ? 0.4 : 0.02,
-        normalScale: 0.65,
-      })
-    }
-    const planetMat = this.planet.material as THREE.MeshStandardMaterial
-    dressStandard(planetMat, tiled(assets.grass, 4, 2), {
-      color: 0xffffff,
-      metalness: 0.02,
-      roughness: 0.92,
-      envMapIntensity: 0.35,
-      emissiveIntensity: 0.08,
-      normalScale: 0.75,
-    })
   }
 
   dispose(): void {
@@ -157,144 +180,269 @@ export class HaloCEMenuWorld {
   }
 
   private buildStars(): THREE.Points {
-    const count = 2500
+    const count = 3600
     const positions = new Float32Array(count * 3)
     const colors = new Float32Array(count * 3)
     for (let i = 0; i < count; i++) {
-      const r = 80 + Math.random() * 220
+      const r = 100 + Math.random() * 260
       const theta = Math.random() * Math.PI * 2
       const phi = Math.acos(2 * Math.random() - 1)
       positions[i * 3] = r * Math.sin(phi) * Math.cos(theta)
       positions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta)
       positions[i * 3 + 2] = r * Math.cos(phi)
-      const c = 0.7 + Math.random() * 0.3
+      const bright = Math.random() > 0.94
+      const c = bright ? 1 : 0.18 + Math.random() * 0.3
       colors[i * 3] = c
       colors[i * 3 + 1] = c * (0.9 + Math.random() * 0.1)
-      colors[i * 3 + 2] = 1
+      colors[i * 3 + 2] = bright ? 1 : Math.min(1, c * 1.1)
     }
     const geo = new THREE.BufferGeometry()
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3))
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3))
-    const mat = new THREE.PointsMaterial({
-      size: 0.35,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.9,
-      depthWrite: false,
-      sizeAttenuation: true,
-    })
-    return new THREE.Points(geo, mat)
+    return new THREE.Points(
+      geo,
+      new THREE.PointsMaterial({
+        size: 0.26,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.88,
+        depthWrite: false,
+        sizeAttenuation: true,
+      }),
+    )
   }
 
   private buildPlanet(): THREE.Mesh {
-    const geo = new THREE.SphereGeometry(10, 48, 32)
+    const geo = new THREE.SphereGeometry(18, 64, 40)
     const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 256
+    canvas.width = canvas.height = 512
     const ctx = canvas.getContext('2d')!
-    const grd = ctx.createLinearGradient(0, 0, 0, 256)
-    grd.addColorStop(0, '#1a4060')
-    grd.addColorStop(0.4, '#2a6a4a')
-    grd.addColorStop(0.7, '#3a5080')
-    grd.addColorStop(1, '#0a1828')
+    const grd = ctx.createLinearGradient(0, 0, 0, 512)
+    grd.addColorStop(0, '#0a0604')
+    grd.addColorStop(0.2, '#3a2010')
+    grd.addColorStop(0.38, '#8a4a22')
+    grd.addColorStop(0.5, '#c87840')
+    grd.addColorStop(0.62, '#6a3818')
+    grd.addColorStop(0.8, '#2a1408')
+    grd.addColorStop(1, '#040200')
     ctx.fillStyle = grd
-    ctx.fillRect(0, 0, 256, 256)
-    for (let i = 0; i < 80; i++) {
-      ctx.fillStyle = `rgba(255,255,255,${0.03 + Math.random() * 0.08})`
-      ctx.beginPath()
-      ctx.ellipse(Math.random() * 256, Math.random() * 256, 20 + Math.random() * 40, 8 + Math.random() * 16, Math.random(), 0, Math.PI * 2)
-      ctx.fill()
+    ctx.fillRect(0, 0, 512, 512)
+    for (let i = 0; i < 55; i++) {
+      const y = Math.random() * 512
+      ctx.fillStyle = `rgba(${160 + Math.random() * 80},${70 + Math.random() * 50},${20},${0.05 + Math.random() * 0.12})`
+      ctx.fillRect(0, y, 512, 3 + Math.random() * 16)
     }
     const map = new THREE.CanvasTexture(canvas)
     map.colorSpace = THREE.SRGBColorSpace
     const mat = new THREE.MeshStandardMaterial({
       map,
-      roughness: 0.85,
-      metalness: 0.05,
-      emissive: 0x102030,
-      emissiveIntensity: 0.15,
+      roughness: 0.95,
+      metalness: 0.02,
+      emissive: 0x502418,
+      emissiveIntensity: 0.32,
+      emissiveMap: map,
     })
     const mesh = new THREE.Mesh(geo, mat)
-    // Atmosphere shell
-    const atmo = new THREE.Mesh(
-      new THREE.SphereGeometry(10.35, 32, 24),
-      new THREE.MeshBasicMaterial({
-        color: 0x6ab0ff,
-        transparent: true,
-        opacity: 0.12,
-        side: THREE.BackSide,
-        depthWrite: false,
-      }),
+    mesh.add(
+      new THREE.Mesh(
+        new THREE.SphereGeometry(18.7, 32, 24),
+        new THREE.MeshBasicMaterial({
+          color: 0xffa060,
+          transparent: true,
+          opacity: 0.16,
+          side: THREE.BackSide,
+          depthWrite: false,
+        }),
+      ),
     )
-    mesh.add(atmo)
     return mesh
   }
 
+  private buildCorona(): THREE.Mesh {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = 256
+    const ctx = canvas.getContext('2d')!
+    const g = ctx.createRadialGradient(128, 128, 4, 128, 128, 128)
+    g.addColorStop(0, 'rgba(255,250,235,1)')
+    g.addColorStop(0.12, 'rgba(255,220,160,0.9)')
+    g.addColorStop(0.35, 'rgba(255,150,70,0.4)')
+    g.addColorStop(0.65, 'rgba(140,60,20,0.1)')
+    g.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = g
+    ctx.fillRect(0, 0, 256, 256)
+    const tex = new THREE.CanvasTexture(canvas)
+    tex.colorSpace = THREE.SRGBColorSpace
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(36, 36),
+      new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        opacity: 1,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+      }),
+    )
+    mesh.renderOrder = -1
+    return mesh
+  }
+
+  /**
+   * Wedding-ring Installation 04: rectangular cross-section (not a tube).
+   * Flat outer face = metal; flat inner face = green terrain band;
+   * flat top/bottom annular rims = metal. Torus default plane (XY).
+   */
   private buildRing(): THREE.Group {
     const g = new THREE.Group()
-    // Main ring band
-    const torus = new THREE.Mesh(
-      new THREE.TorusGeometry(9, 0.55, 16, 128),
-      new THREE.MeshStandardMaterial({
-        color: 0x6a7a88,
-        metalness: 0.55,
-        roughness: 0.45,
-        emissive: 0x1a3040,
-        emissiveIntensity: 0.2,
-      }),
-    )
-    torus.castShadow = false
-    this.torusMesh = torus
-    g.add(torus)
+    const major = 10.5
+    // Thin rectangular cross-section (wedding band) — flat faces, not a round tube
+    const bandWidth = 0.38
+    const wallHeight = 1.55
+    const segments = 192
+    const innerR = major - bandWidth / 2
+    const outerR = major + bandWidth / 2
 
-    // Inner livable surface suggestion (greener band)
-    const inner = new THREE.Mesh(
-      new THREE.TorusGeometry(9, 0.28, 12, 128),
+    const metalMat = () =>
       new THREE.MeshStandardMaterial({
-        color: 0x3a6a48,
-        metalness: 0.1,
-        roughness: 0.8,
-        emissive: 0x1a4028,
-        emissiveIntensity: 0.25,
+        color: 0x0c1016,
+        metalness: 0.9,
+        roughness: 0.32,
+        emissive: 0x020304,
+        emissiveIntensity: 0.06,
+      })
+
+    // Outer cylindrical face (metallic) — cylinder along Z to match Torus XY plane
+    const outer = new THREE.Mesh(
+      new THREE.CylinderGeometry(outerR, outerR, wallHeight, segments, 1, true),
+      metalMat(),
+    )
+    outer.rotation.x = Math.PI / 2
+    this.outerShell = outer
+    g.add(outer)
+
+    // Inner walkable face (terrain) — BackSide so exterior viewers see the habitat
+    const inner = new THREE.Mesh(
+      new THREE.CylinderGeometry(innerR, innerR, wallHeight * 0.94, segments, 1, true),
+      new THREE.MeshStandardMaterial({
+        map: this.buildInteriorMap(),
+        color: 0xffffff,
+        metalness: 0.04,
+        roughness: 0.9,
+        emissive: 0x1a4030,
+        emissiveIntensity: 0.38,
+        side: THREE.BackSide,
       }),
     )
-    inner.scale.set(1, 1, 1.02)
+    inner.rotation.x = Math.PI / 2
     this.innerBand = inner
     g.add(inner)
 
-    // Segment plates around the ring
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2
-      const plate = new THREE.Mesh(
-        new THREE.BoxGeometry(1.4, 0.12, 0.8),
-        new THREE.MeshStandardMaterial({
-          color: i % 3 === 0 ? 0x8a9aaa : 0x4a5560,
-          metalness: 0.7,
-          roughness: 0.35,
-          emissive: i % 5 === 0 ? 0x3de8ff : 0x000000,
-          emissiveIntensity: i % 5 === 0 ? 0.35 : 0,
-        }),
-      )
-      plate.position.set(Math.cos(a) * 9, 0, Math.sin(a) * 9)
-      plate.lookAt(0, 0, 0)
-      plate.rotateX(Math.PI / 2)
-      this.plates.push(plate)
-      g.add(plate)
-    }
+    // Flat annular rims (top / bottom of the band)
+    const rimGeo = new THREE.RingGeometry(innerR, outerR, segments)
+    const rimA = new THREE.Mesh(rimGeo, metalMat())
+    rimA.position.z = wallHeight / 2
+    this.metalFaces.push(rimA)
+    g.add(rimA)
 
-    // Subtle glow ring
-    const glow = new THREE.Mesh(
-      new THREE.TorusGeometry(9, 0.08, 8, 128),
+    const rimB = new THREE.Mesh(rimGeo.clone(), metalMat())
+    rimB.position.z = -wallHeight / 2
+    rimB.rotation.y = Math.PI
+    this.metalFaces.push(rimB)
+    g.add(rimB)
+
+    // Thin edge highlights — rectangular lip glints, not fat glow tubes
+    const warmEdge = new THREE.Mesh(
+      new THREE.CylinderGeometry(outerR + 0.01, outerR + 0.01, 0.04, segments, 1, true),
       new THREE.MeshBasicMaterial({
-        color: 0x7ec8ff,
+        color: 0xffd0a0,
         transparent: true,
-        opacity: 0.35,
+        opacity: 0.45,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
+        side: THREE.DoubleSide,
       }),
     )
-    g.add(glow)
+    warmEdge.rotation.x = Math.PI / 2
+    g.add(warmEdge)
+
+    const coolEdge = new THREE.Mesh(
+      new THREE.CylinderGeometry(innerR - 0.01, innerR - 0.01, 0.03, segments, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0x8ad0ff,
+        transparent: true,
+        opacity: 0.22,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      }),
+    )
+    coolEdge.rotation.x = Math.PI / 2
+    g.add(coolEdge)
 
     return g
+  }
+
+  /** Procedural interior band: forests / land / cloud wisps (original art). */
+  private buildInteriorMap(): THREE.CanvasTexture {
+    const canvas = document.createElement('canvas')
+    canvas.width = 1024
+    canvas.height = 128
+    const ctx = canvas.getContext('2d')!
+    const base = ctx.createLinearGradient(0, 0, 0, 128)
+    base.addColorStop(0, '#1a4a38')
+    base.addColorStop(0.35, '#2a6a48')
+    base.addColorStop(0.65, '#1e5838')
+    base.addColorStop(1, '#143828')
+    ctx.fillStyle = base
+    ctx.fillRect(0, 0, 1024, 128)
+    for (let i = 0; i < 48; i++) {
+      ctx.fillStyle = `rgba(${30 + Math.random() * 40}, ${90 + Math.random() * 70}, ${40 + Math.random() * 30}, ${0.35 + Math.random() * 0.45})`
+      ctx.beginPath()
+      ctx.ellipse(
+        Math.random() * 1024,
+        16 + Math.random() * 96,
+        36 + Math.random() * 80,
+        8 + Math.random() * 20,
+        Math.random() * 0.5,
+        0,
+        Math.PI * 2,
+      )
+      ctx.fill()
+    }
+    for (let i = 0; i < 28; i++) {
+      ctx.fillStyle = `rgba(40, 90, 130, ${0.2 + Math.random() * 0.3})`
+      ctx.beginPath()
+      ctx.ellipse(
+        Math.random() * 1024,
+        30 + Math.random() * 70,
+        50 + Math.random() * 70,
+        6 + Math.random() * 14,
+        0,
+        0,
+        Math.PI * 2,
+      )
+      ctx.fill()
+    }
+    for (let i = 0; i < 50; i++) {
+      ctx.fillStyle = `rgba(230, 240, 255, ${0.06 + Math.random() * 0.16})`
+      ctx.beginPath()
+      ctx.ellipse(
+        Math.random() * 1024,
+        Math.random() * 128,
+        28 + Math.random() * 55,
+        4 + Math.random() * 9,
+        0,
+        0,
+        Math.PI * 2,
+      )
+      ctx.fill()
+    }
+    const map = new THREE.CanvasTexture(canvas)
+    map.colorSpace = THREE.SRGBColorSpace
+    map.wrapS = THREE.RepeatWrapping
+    map.wrapT = THREE.ClampToEdgeWrapping
+    map.repeat.set(8, 1)
+    return map
   }
 }
 
