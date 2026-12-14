@@ -17,6 +17,7 @@ export class HaloCEMenuWorld {
   private outerShell: THREE.Mesh | null = null
   private innerBand: THREE.Mesh | null = null
   private readonly metalFaces: THREE.Mesh[] = []
+  private readonly hullDetail: THREE.Mesh[] = []
   private readonly rimLight: THREE.DirectionalLight
   private readonly fill: THREE.AmbientLight
   private readonly hemi: THREE.HemisphereLight
@@ -26,6 +27,8 @@ export class HaloCEMenuWorld {
   private active = false
   /** Major radius — large vs band thickness so CE scale reads (wedding profile unchanged). */
   private readonly major = 18
+  /** Slow menu atmosphere spin (rad/s) — continuous, not fast. */
+  private readonly ringSpin = 0.014
 
   constructor(private scene: THREE.Scene) {
     this.root.name = 'HaloCEMenuWorld'
@@ -107,17 +110,18 @@ export class HaloCEMenuWorld {
    */
   updateCamera(camera: THREE.PerspectiveCamera, dt: number): void {
     this.elapsed += dt
-    this.ringPivot.rotation.y += dt * 0.03
-    this.planet.rotation.y += dt * 0.01
-    this.stars.rotation.y += dt * 0.0018
+    // Continuous slow spin — menu atmosphere; camera drift stays gentle so hull detail reads
+    this.ringPivot.rotation.y += dt * this.ringSpin
+    this.planet.rotation.y += dt * 0.008
+    this.stars.rotation.y += dt * 0.0015
     this.corona.lookAt(camera.position)
 
-    const t = this.elapsed * 0.09
+    const t = this.elapsed * 0.07
     // Close fly-around: ring as a massive CE curve (narrow path, never edge-on pipes)
     camera.position.set(
-      -1.5 + Math.cos(t) * 2.2,
-      5.2 + Math.sin(t * 0.55) * 1.0,
-      13 + Math.sin(t * 0.4) * 1.4,
+      -1.5 + Math.cos(t) * 1.6,
+      5.2 + Math.sin(t * 0.5) * 0.7,
+      13 + Math.sin(t * 0.35) * 1.0,
     )
     const look = this.ringPivot.position
     // Bias look along the CE sweep: near hull BL → aperture / far arc UR
@@ -131,31 +135,44 @@ export class HaloCEMenuWorld {
     }
   }
 
-  /** Dress outer metal / inner terrain; keep Threshold procedural. */
+  /** Dress hull relief / inner terrain; keep procedural exterior panel map + Threshold. */
   dress(assets: RingfallAssets): void {
     if (this.outerShell) {
       const mat = this.outerShell.material as THREE.MeshStandardMaterial
-      dressStandard(mat, tiled(assets.concrete, 4, 48), {
-        color: 0xffffff,
-        metalness: 0.9,
-        roughness: 0.28,
-        envMapIntensity: 0.4,
-        emissiveIntensity: 0.01,
-        normalScale: 0.45,
-      })
-      mat.color.setHex(0x0e1218)
+      // Keep procedural CE-style panel map; borrow concrete normals for micro-relief
+      const concrete = tiled(assets.concrete, 8, 4)
+      mat.normalMap = concrete.normal
+      mat.roughnessMap = concrete.rough
+      mat.metalness = 0.88
+      mat.roughness = 0.36
+      mat.envMapIntensity = 0.45
+      mat.normalScale.set(0.55, 0.55)
+      mat.needsUpdate = true
     }
     for (const face of this.metalFaces) {
       const mat = face.material as THREE.MeshStandardMaterial
-      dressStandard(mat, tiled(assets.concrete, 3, 36), {
+      dressStandard(mat, tiled(assets.concrete, 4, 40), {
         color: 0xffffff,
         metalness: 0.86,
-        roughness: 0.32,
-        envMapIntensity: 0.38,
-        emissiveIntensity: 0.012,
-        normalScale: 0.4,
+        roughness: 0.34,
+        envMapIntensity: 0.4,
+        emissiveIntensity: 0.015,
+        normalScale: 0.45,
       })
-      mat.color.setHex(0x12161c)
+      mat.color.setHex(0x10151c)
+    }
+    for (const detail of this.hullDetail) {
+      const mat = detail.material as THREE.MeshStandardMaterial
+      const lit = mat.emissiveIntensity > 0.08
+      dressStandard(mat, lit ? assets.forerunner : assets.concrete, {
+        color: 0xffffff,
+        metalness: lit ? 0.82 : 0.78,
+        roughness: lit ? 0.28 : 0.4,
+        envMapIntensity: 0.5,
+        emissiveIntensity: lit ? mat.emissiveIntensity : 0.02,
+        normalScale: 0.5,
+      })
+      if (!lit) mat.color.setHex(0x141a22)
     }
     if (this.innerBand) {
       const mat = this.innerBand.material as THREE.MeshStandardMaterial
@@ -293,7 +310,7 @@ export class HaloCEMenuWorld {
 
   /**
    * Wedding-ring Installation 04: rectangular cross-section (not a tube).
-   * Flat outer face = metal; flat inner face = green terrain band;
+   * Flat outer face = CE-style panelled metal; flat inner face = green terrain;
    * flat top/bottom annular rims = metal. Torus default plane (XY).
    */
   private buildRing(): THREE.Group {
@@ -308,21 +325,33 @@ export class HaloCEMenuWorld {
 
     const metalMat = () =>
       new THREE.MeshStandardMaterial({
-        color: 0x0c1016,
-        metalness: 0.9,
-        roughness: 0.32,
-        emissive: 0x020304,
-        emissiveIntensity: 0.06,
+        color: 0x10151c,
+        metalness: 0.88,
+        roughness: 0.34,
+        emissive: 0x030508,
+        emissiveIntensity: 0.05,
       })
 
-    // Outer cylindrical face (metallic) — cylinder along Z to match Torus XY plane
+    // Outer cylindrical face — CE panel map (olive/charcoal + panel lines + light pips)
+    const exteriorMap = this.buildExteriorMap()
     const outer = new THREE.Mesh(
       new THREE.CylinderGeometry(outerR, outerR, wallHeight, segments, 1, true),
-      metalMat(),
+      new THREE.MeshStandardMaterial({
+        map: exteriorMap,
+        color: 0xffffff,
+        metalness: 0.88,
+        roughness: 0.36,
+        emissive: 0xa8c8e0,
+        emissiveMap: exteriorMap,
+        emissiveIntensity: 0.22,
+      }),
     )
     outer.rotation.x = Math.PI / 2
     this.outerShell = outer
     g.add(outer)
+
+    // Circumferential ridges + Forerunner hubs / panel lights (CE outer-hull read)
+    this.addExteriorRelief(g, outerR, wallHeight, segments)
 
     // Inner walkable face (terrain) — BackSide so exterior viewers see the habitat
     const inner = new THREE.Mesh(
@@ -356,11 +385,11 @@ export class HaloCEMenuWorld {
 
     // Thin edge highlights — rectangular lip glints, not fat glow tubes
     const warmEdge = new THREE.Mesh(
-      new THREE.CylinderGeometry(outerR + 0.01, outerR + 0.01, 0.04, segments, 1, true),
+      new THREE.CylinderGeometry(outerR + 0.012, outerR + 0.012, 0.035, segments, 1, true),
       new THREE.MeshBasicMaterial({
         color: 0xffd0a0,
         transparent: true,
-        opacity: 0.45,
+        opacity: 0.38,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
@@ -384,6 +413,249 @@ export class HaloCEMenuWorld {
     g.add(coolEdge)
 
     return g
+  }
+
+  /**
+   * Geometric CE exterior relief: circumferential panel ridges, radial seam ribs,
+   * and sparse Forerunner hub lights (matches Halopedia HCE exterior surface read).
+   */
+  private addExteriorRelief(
+    g: THREE.Group,
+    outerR: number,
+    wallHeight: number,
+    segments: number,
+  ): void {
+    const ridgeMat = () =>
+      new THREE.MeshStandardMaterial({
+        color: 0x161c24,
+        metalness: 0.82,
+        roughness: 0.38,
+        emissive: 0x040608,
+        emissiveIntensity: 0.04,
+      })
+    const lightMat = () =>
+      new THREE.MeshStandardMaterial({
+        color: 0x2a3848,
+        metalness: 0.85,
+        roughness: 0.25,
+        emissive: 0xb8d8f0,
+        emissiveIntensity: 0.55,
+      })
+
+    // Circumferential ridges along the outer face (panel belts)
+    const ridgeHeights = [-0.72, -0.28, 0.28, 0.72]
+    for (const z of ridgeHeights) {
+      const ridge = new THREE.Mesh(
+        new THREE.CylinderGeometry(outerR + 0.028, outerR + 0.028, 0.055, segments, 1, true),
+        ridgeMat(),
+      )
+      ridge.rotation.x = Math.PI / 2
+      ridge.position.z = z * (wallHeight / 2)
+      this.hullDetail.push(ridge)
+      g.add(ridge)
+    }
+
+    // Wider mid-belt flange (CE structural band)
+    const flange = new THREE.Mesh(
+      new THREE.CylinderGeometry(outerR + 0.045, outerR + 0.045, 0.12, segments, 1, true),
+      ridgeMat(),
+    )
+    flange.rotation.x = Math.PI / 2
+    this.hullDetail.push(flange)
+    g.add(flange)
+
+    // Radial seam ribs + occasional hub plates with emissive centers
+    const ribCount = 48
+    for (let i = 0; i < ribCount; i++) {
+      const angle = (i / ribCount) * Math.PI * 2
+      const x = Math.cos(angle) * (outerR + 0.02)
+      const y = Math.sin(angle) * (outerR + 0.02)
+
+      const rib = new THREE.Mesh(
+        new THREE.BoxGeometry(0.045, 0.04, wallHeight * 0.92),
+        ridgeMat(),
+      )
+      rib.position.set(x, y, 0)
+      rib.rotation.z = angle
+      this.hullDetail.push(rib)
+      g.add(rib)
+
+      // Every 4th rib: Forerunner circular hub + light pip (CE texture motif)
+      if (i % 4 === 0) {
+        const hub = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.14, 0.055, 16),
+          ridgeMat(),
+        )
+        hub.position.set(
+          Math.cos(angle) * (outerR + 0.05),
+          Math.sin(angle) * (outerR + 0.05),
+          0,
+        )
+        // Flat face flush on outer hull (cylinder axis radial)
+        hub.quaternion.setFromUnitVectors(
+          new THREE.Vector3(0, 1, 0),
+          new THREE.Vector3(Math.cos(angle), Math.sin(angle), 0),
+        )
+        this.hullDetail.push(hub)
+        g.add(hub)
+
+        const pip = new THREE.Mesh(new THREE.SphereGeometry(0.042, 10, 8), lightMat())
+        pip.position.set(
+          Math.cos(angle) * (outerR + 0.09),
+          Math.sin(angle) * (outerR + 0.09),
+          0,
+        )
+        this.hullDetail.push(pip)
+        g.add(pip)
+      }
+    }
+
+    // Sparse panel light strips between seams
+    for (let i = 0; i < 16; i++) {
+      const angle = ((i + 0.5) / 16) * Math.PI * 2
+      const x = Math.cos(angle) * (outerR + 0.035)
+      const y = Math.sin(angle) * (outerR + 0.035)
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.03, 0.35), lightMat())
+      strip.position.set(x, y, ((i % 3) - 1) * 0.45)
+      strip.rotation.z = angle
+      this.hullDetail.push(strip)
+      g.add(strip)
+    }
+  }
+
+  /**
+   * Procedural CE outer-hull map: olive/charcoal panels, seam grid, rim lips,
+   * circular hubs, and tiny light pips (Halopedia HCE exterior surface read).
+   */
+  private buildExteriorMap(): THREE.CanvasTexture {
+    const w = 2048
+    const h = 256
+    const canvas = document.createElement('canvas')
+    canvas.width = w
+    canvas.height = h
+    const ctx = canvas.getContext('2d')!
+
+    // Base olive-charcoal metal
+    const base = ctx.createLinearGradient(0, 0, 0, h)
+    base.addColorStop(0, '#2a3228')
+    base.addColorStop(0.15, '#1a221c')
+    base.addColorStop(0.5, '#12181a')
+    base.addColorStop(0.85, '#1a221c')
+    base.addColorStop(1, '#2a3228')
+    ctx.fillStyle = base
+    ctx.fillRect(0, 0, w, h)
+
+    // Weathering mottling
+    for (let i = 0; i < 180; i++) {
+      const shade = 18 + Math.floor(Math.random() * 40)
+      const green = shade + Math.floor(Math.random() * 18)
+      ctx.fillStyle = `rgba(${shade}, ${green}, ${shade - 4}, ${0.08 + Math.random() * 0.18})`
+      ctx.fillRect(Math.random() * w, Math.random() * h, 20 + Math.random() * 90, 6 + Math.random() * 28)
+    }
+
+    // Dense panel / greeble grid (CE exterior)
+    const colW = 28
+    const rowH = 16
+    for (let x = 0; x < w; x += colW) {
+      for (let y = 18; y < h - 18; y += rowH) {
+        const inset = 1 + (Math.random() > 0.7 ? 1 : 0)
+        const lit = Math.random() > 0.92
+        const g = 22 + Math.floor(Math.random() * 28)
+        ctx.fillStyle = lit
+          ? `rgb(${g + 30}, ${g + 38}, ${g + 42})`
+          : `rgb(${g - 4}, ${g + 6}, ${g})`
+        ctx.fillRect(x + inset, y + inset, colW - inset * 2 - 1, rowH - inset * 2 - 1)
+        // Recessed seam
+        ctx.strokeStyle = 'rgba(0,0,0,0.55)'
+        ctx.lineWidth = 1
+        ctx.strokeRect(x + 0.5, y + 0.5, colW - 1, rowH - 1)
+      }
+    }
+
+    // Major circumferential panel belts
+    for (const y of [h * 0.28, h * 0.5, h * 0.72]) {
+      ctx.fillStyle = 'rgba(8,10,12,0.65)'
+      ctx.fillRect(0, y - 2, w, 4)
+      ctx.fillStyle = 'rgba(70,85,78,0.35)'
+      ctx.fillRect(0, y - 5, w, 2)
+    }
+
+    // Radial seam every ~64px
+    for (let x = 0; x < w; x += 64) {
+      ctx.fillStyle = 'rgba(0,0,0,0.5)'
+      ctx.fillRect(x, 16, 2, h - 32)
+      if (x % 256 === 0) {
+        ctx.fillStyle = 'rgba(90,105,100,0.4)'
+        ctx.fillRect(x - 1, 16, 4, h - 32)
+      }
+    }
+
+    // Rim lips (top/bottom flange — lighter metal strip with rivet dots)
+    for (const y of [0, h - 16]) {
+      ctx.fillStyle = '#4a554c'
+      ctx.fillRect(0, y, w, 16)
+      ctx.fillStyle = '#2a322c'
+      ctx.fillRect(0, y + 4, w, 8)
+      for (let x = 6; x < w; x += 12) {
+        ctx.fillStyle = '#0a0c0a'
+        ctx.beginPath()
+        ctx.arc(x, y + 8, 1.4, 0, Math.PI * 2)
+        ctx.fill()
+      }
+    }
+
+    // Circular Forerunner hubs + radiating conduits
+    const hubXs = [w * 0.12, w * 0.38, w * 0.62, w * 0.88]
+    for (const hx of hubXs) {
+      const hy = h * 0.5
+      ctx.fillStyle = '#1e2820'
+      ctx.beginPath()
+      ctx.arc(hx, hy, 22, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.strokeStyle = '#6a7870'
+      ctx.lineWidth = 3
+      ctx.beginPath()
+      ctx.arc(hx, hy, 18, 0, Math.PI * 2)
+      ctx.stroke()
+      // Emissive center
+      const glow = ctx.createRadialGradient(hx, hy, 1, hx, hy, 12)
+      glow.addColorStop(0, 'rgba(220,235,255,0.95)')
+      glow.addColorStop(0.4, 'rgba(160,190,210,0.55)')
+      glow.addColorStop(1, 'rgba(40,50,55,0)')
+      ctx.fillStyle = glow
+      ctx.beginPath()
+      ctx.arc(hx, hy, 12, 0, Math.PI * 2)
+      ctx.fill()
+      // Segment ticks
+      for (let a = 0; a < 8; a++) {
+        const ang = (a / 8) * Math.PI * 2
+        ctx.strokeStyle = 'rgba(180,200,210,0.5)'
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.moveTo(hx + Math.cos(ang) * 10, hy + Math.sin(ang) * 10)
+        ctx.lineTo(hx + Math.cos(ang) * 20, hy + Math.sin(ang) * 20)
+        ctx.stroke()
+      }
+    }
+
+    // Tiny light pips scattered across panels
+    for (let i = 0; i < 420; i++) {
+      const px = Math.random() * w
+      const py = 20 + Math.random() * (h - 40)
+      const bright = Math.random() > 0.85
+      ctx.fillStyle = bright
+        ? 'rgba(230,240,255,0.95)'
+        : 'rgba(140,160,170,0.55)'
+      ctx.fillRect(px, py, bright ? 2.2 : 1.4, bright ? 2.2 : 1.4)
+    }
+
+    const map = new THREE.CanvasTexture(canvas)
+    map.colorSpace = THREE.SRGBColorSpace
+    map.wrapS = THREE.RepeatWrapping
+    map.wrapT = THREE.ClampToEdgeWrapping
+    map.repeat.set(6, 1)
+    map.anisotropy = 8
+    return map
   }
 
   /** Procedural interior band: forests / land / cloud wisps (original art). */
