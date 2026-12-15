@@ -9,10 +9,11 @@ import { raycastAABBs } from '../world/Raycast'
 const OLIVE = createUnscMatte({ color: 0x4d5840 })
 const ARMOR = createUnscMatte({ color: 0x2e352c })
 const VISOR = new THREE.MeshStandardMaterial({
-  color: 0x8fd0c8,
-  emissive: 0x14302c,
-  emissiveIntensity: 0.4,
-  roughness: 0.25,
+  color: 0xf0d27a,
+  emissive: 0xc48a28,
+  emissiveIntensity: 0.85,
+  roughness: 0.2,
+  metalness: 0.35,
 })
 
 export class Marine {
@@ -188,24 +189,37 @@ function nearestEnemy(from: THREE.Vector3, enemies: EnemyManager, maxDist: numbe
 }
 
 function buildMarine(group: THREE.Group): void {
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 0.28), OLIVE)
-  torso.position.y = 1.15
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.58, 0.26), OLIVE)
+  torso.position.y = 1.12
   torso.castShadow = true
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 0.26), ARMOR)
-  head.position.y = 1.62
-  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.06), VISOR)
-  visor.position.set(0, 1.64, 0.14)
-  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.4, 0.16), ARMOR)
-  pack.position.set(0, 1.2, -0.2)
-  group.add(torso, head, visor, pack)
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.36, 0.08), ARMOR)
+  plate.position.set(0, 1.18, 0.16)
+  const helm = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), ARMOR)
+  helm.scale.set(1, 1.05, 1.1)
+  helm.position.y = 1.58
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.05), VISOR)
+  visor.position.set(0, 1.56, 0.15)
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.42, 0.14), ARMOR)
+  pack.position.set(0, 1.16, -0.2)
+  group.add(torso, plate, helm, visor, pack)
   for (const side of [-1, 1]) {
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.48, 0.12), OLIVE)
-    arm.position.set(side * 0.34, 1.1, 0.05)
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.55, 0.16), OLIVE)
-    leg.position.set(side * 0.14, 0.4, 0)
-    group.add(arm, leg)
+    const shoulder = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.16), ARMOR)
+    shoulder.position.set(side * 0.32, 1.38, 0)
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.42, 0.11), OLIVE)
+    arm.position.set(side * 0.32, 1.08, 0.04)
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.52, 0.15), OLIVE)
+    leg.position.set(side * 0.13, 0.38, 0)
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.08, 0.22), ARMOR)
+    boot.position.set(side * 0.13, 0.08, 0.03)
+    group.add(shoulder, arm, leg, boot)
   }
-  const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.7), ARMOR)
-  rifle.position.set(0.28, 1.05, 0.35)
+  const rifle = new THREE.Group()
+  rifle.position.set(0.22, 1.08, 0.28)
+  rifle.add(new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.09, 0.72), ARMOR))
+  const mag = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.08), ARMOR)
+  mag.position.set(0, -0.12, 0.05)
+  const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.28), ARMOR)
+  barrel.position.set(0, 0.02, 0.46)
+  rifle.add(mag, barrel)
   group.add(rifle)
 }

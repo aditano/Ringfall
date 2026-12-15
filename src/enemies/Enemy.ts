@@ -440,7 +440,7 @@ export class Enemy {
 
     const plate = new THREE.Mesh(
       box(torsoW * 1.15, torsoH * 0.45, torsoD * 0.35),
-      this.accentMat,
+      isElite ? this.accentMat : this.bodyMat,
     )
     plate.position.set(0, torso.position.y + 0.12, torsoD * 0.45)
     plate.rotation.x = -0.18
@@ -489,20 +489,35 @@ export class Enemy {
       tag(crest)
       this.group.add(crest)
       for (const side of [-1, 1] as const) {
-        const mandible = new THREE.Mesh(box(0.05, 0.26, 0.07), this.accentMat)
-        mandible.position.set(side * 0.14, head.position.y - 0.12, 0.16)
-        mandible.rotation.z = side * 0.4
+        const mandible = new THREE.Mesh(box(0.055, 0.34, 0.07), this.accentMat)
+        mandible.position.set(side * 0.13, head.position.y - 0.18, 0.2)
+        mandible.rotation.z = side * 0.28
+        mandible.rotation.x = 0.35
         tag(mandible)
         this.group.add(mandible)
       }
     } else {
-      const tank = new THREE.Mesh(sphere(0.22, 8, 6), this.accentMat)
-      tank.position.set(0, torso.position.y + 0.05, -0.28)
+      const tankMat = own(
+        new THREE.MeshStandardMaterial({
+          color: 0x6e8c96,
+          metalness: 0.55,
+          roughness: 0.35,
+          emissive: 0x123038,
+          emissiveIntensity: 0.35,
+        }),
+      )
+      const tank = new THREE.Mesh(sphere(0.28, 10, 8), tankMat)
+      tank.scale.set(1, 1.15, 0.85)
+      tank.position.set(0, torso.position.y + 0.02, -0.32)
       tag(tank)
       this.group.add(tank)
-      const beak = new THREE.Mesh(cone(0.09, 0.2, 4), this.accentMat)
+      const collar = new THREE.Mesh(box(0.16, 0.1, 0.12), tankMat)
+      collar.position.set(0, torso.position.y + 0.18, -0.22)
+      tag(collar)
+      this.group.add(collar)
+      const beak = new THREE.Mesh(cone(0.1, 0.24, 5), this.bodyMat)
       beak.rotation.x = Math.PI / 2
-      beak.position.set(0, head.position.y - 0.02, 0.22)
+      beak.position.set(0, head.position.y - 0.04, 0.24)
       tag(beak, true)
       this.group.add(beak)
     }
@@ -528,6 +543,14 @@ export class Enemy {
       shin.position.set(side * 0.16, 0.2, 0.02)
       tag(shin)
       this.group.add(shin)
+
+      const foot = new THREE.Mesh(
+        box(isElite ? 0.2 : 0.16, 0.08, isElite ? 0.28 : 0.2),
+        this.bodyMat,
+      )
+      foot.position.set(side * 0.16, 0.04, isElite ? 0.06 : 0.04)
+      tag(foot)
+      this.group.add(foot)
     }
 
     const weapon = new THREE.Group()
@@ -602,7 +625,8 @@ export class Enemy {
         }),
       ),
     )
-    shield.position.set(0.15, 1.25, 0.42)
+    shield.scale.set(1.05, 1.65, 1)
+    shield.position.set(0.05, 1.2, 0.46)
     tag(shield)
     this.group.add(shield)
     this.pointShieldMesh = shield

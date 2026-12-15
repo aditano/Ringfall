@@ -224,6 +224,26 @@ export class Warthog {
     this.turret.add(mount, receiver, barrel, this.muzzle)
     this.group.add(this.turret)
 
+    const skirt = new THREE.BoxGeometry(0.16, 0.22, 0.85)
+    for (const [x, z] of [
+      [0.95, 1.25],
+      [-0.95, 1.25],
+      [0.95, -1.25],
+      [-0.95, -1.25],
+    ] as const) {
+      const fender = new THREE.Mesh(skirt, OLIVE)
+      fender.position.set(x, 0.68, z)
+      this.group.add(fender)
+    }
+    const step = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.06, 0.35), DARK)
+    step.position.set(0, 0.48, 0.15)
+    this.group.add(step)
+    const shield = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.42, 0.06), GUN)
+    shield.position.set(0, 0.55, 0.05)
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.35), GUN)
+    housing.position.set(0, 0.32, 0.55)
+    this.turret.add(shield, housing)
+
     const lampMat = new THREE.MeshStandardMaterial({
       color: 0xfff1c4,
       emissive: 0xffcc77,
